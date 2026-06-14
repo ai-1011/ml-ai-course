@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 10 章 · RAG 与向量检索 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 10 / rag · 预计学习时间 120 分钟</p>
+  <h1>RAG 与向量检索<br>给模型一个<em>开卷</em>考场</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/10-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">参数知识的三宗罪</a></li>
+      <li><a href="#sec2">Embedding：把语义变成几何</a></li>
+      <li><a href="#sec3">交互实验室：语义检索 vs 关键词检索</a></li>
+      <li><a href="#sec4">ANN 索引：HNSW 如何在十亿向量里毫秒寻邻</a></li>
+      <li><a href="#sec5">分块：RAG 质量的隐形上限</a></li>
+      <li><a href="#sec6">生产级检索：混合召回与重排序</a></li>
+      <li><a href="#sec7">RAG 评估与失败模式清单</a></li>
+      <li><a href="#sec8">长上下文 vs RAG 与 Agentic RAG</a></li>
+      <li><a href="#sec9">代码实战：60 行最小 RAG</a></li>
+      <li><a href="#sec10">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">参数知识的三宗罪</h2>
+  <p>第 6 章说过：模型的事实知识主要存在 FFN 权重里。这种<strong>参数化知识</strong>有三个结构性缺陷：</p>
+  <ul>
+    <li><strong>会过期</strong>：训练截止日之后的世界一无所知，重训一次数百万美元。</li>
+    <li><strong>会失真</strong>：知识以有损压缩存储（第 7 章压缩视角的代价面）——回忆得越细越容易编造，且无法溯源。这是幻觉的结构性根源之一。</li>
+    <li><strong>不包含你的数据</strong>：公司文档、用户手册、私有代码库不在训练集里，也不该在（第 8 章说了 SFT 注入知识又贵又不可靠）。</li>
+  </ul>
+  <p>RAG（检索增强生成）的解法是把闭卷考试改成<strong>开卷</strong>：回答前先从外部知识库<strong>检索</strong>相关材料塞进上下文，让模型「引用」而非「回忆」。管线一句话：<strong>文档 → 分块 → 嵌入 → 入库；查询 → 嵌入 → 近邻检索 →（重排）→ 拼 prompt → 生成</strong>。每一环都有技术细节，逐个拆。</p>
+
+  <h2 id="sec2">Embedding：把语义变成几何</h2>
+  <p>核心抽象在第 5 章已经铺好：<strong>语义相似 = 向量空间中距离近</strong>。embedding 模型把任意文本映射为稠密向量（768-3072 维），用<strong>对比学习</strong>训练：拉近相关对（问题↔答案、标题↔正文），推开无关对（同 batch 其他样本当负例），损失是 InfoNCE（第 2 章交叉熵的孪生兄弟——「在 batch 里找出正例」的分类）：</p>
+  $$L = -\log \frac{e^{\text{sim}(q, d^+)/\tau}}{\sum_{d \in \text{batch}} e^{\text{sim}(q, d)/\tau}}$$
+  <p>相似度用余弦（normalize 后等价于点积）。两个工程要点：① <strong>双塔结构</strong>——查询和文档各自独立编码，文档向量可离线预计算，查询时只算一次 query 嵌入 + 近邻查找（这是 RAG 能快的原因）；② 它的代价是查询和文档<strong>没有交互</strong>，精度天花板低于把两者拼起来过一遍模型的 <strong>cross-encoder</strong>——这个权衡在 §6 的重排序里回收。</p>
+
+  <h2 id="sec3">交互实验室：语义检索 vs 关键词检索</h2>
+  <p>18 条玩具文档摆在 2D「语义地图」上（嵌入空间的卡通版），4 个预设查询。<strong>必做实验：① 查「钱能退吗」</strong>——关键词模式零结果（语料里没有「钱」「退」整词），语义模式精准命中退款簇：这就是 embedding 解决的「词汇鸿沟」；<strong>② 查「VIP 有什么特权」</strong>——「VIP」从未在语料出现，语义模式照样落进会员簇中央；<strong>③ 查「怎么导出像素作品」后切换两种模式</strong>——都能命中：关键词检索没死，所以生产系统是混合检索。</p>
+
+  <div class="playground bbox">
+    <h4>retrieval.compare(semantic, keyword)</h4>
+    <p class="pg-hint">青色 Q = 查询 · 绿色编号点 = Top-k 命中 · 灰点 = 未命中文档 · 注意中央的菜谱/天气干扰簇</p>
+    <div id="rag-lab"></div>
+  </div>
+
+  <h2 id="sec4">ANN 索引：HNSW 如何在十亿向量里毫秒寻邻</h2>
+  <p>暴力扫描十亿个 1024 维向量找最近邻：每查询 ~4TB 内存读取，不可行。生产用<strong>近似</strong>最近邻（ANN），主流是 <strong>HNSW</strong>（分层可导航小世界图）：</p>
+  <ul>
+    <li><strong>结构</strong>：把向量连成多层图——顶层稀疏（少数节点、长程边，像洲际航线），底层稠密（全部节点、短程边，像市内街道）。每个节点出现在第 $\ell$ 层的概率随 $\ell$ 指数衰减。</li>
+    <li><strong>查询</strong>：从顶层任意入口贪心走向更近的邻居，走不动了降一层继续——「先坐飞机再骑车」，跳数 $O(\log n)$。</li>
+    <li><strong>代价</strong>：召回率 95-99%（可调参数 efSearch 换精度/速度）、内存吃边表（每向量 +几百字节）、增删比查询贵。内存吃紧时叠加 <strong>IVF</strong>（先聚类分桶只搜邻近桶）和 <strong>PQ</strong>（向量压缩成 8 字节码本）。</li>
+  </ul>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01</span>
+    <div class="video-frame" data-yt="rhZgXNdhWDY"></div>
+    <div class="video-meta">
+      <div class="v-title">RAG Explained: Embedding, Sentence BERT, Vector Database (HNSW)</div>
+      <div class="v-author">Umar Jamil <span class="v-duration">49:24</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 全管线技术深潜，与本章 §2-§4 对应</summary>
+      <ul>
+        <li><span class="ts">12:00</span> Sentence-BERT 与对比学习——为什么不能拿普通 BERT 的 CLS 向量直接用。</li>
+        <li><span class="ts">28:00</span> 向量数据库在 RAG 管线中的位置。</li>
+        <li><span class="ts">35:00</span> HNSW 逐层图解——「先飞机后骑车」的完整算法版，本章 §4 的影像版。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec5">分块：RAG 质量的隐形上限</h2>
+  <p>文档怎么切，决定了检索单元的语义完整性——<strong>分块做坏了，后面全部白搭</strong>：</p>
+  <ul>
+    <li><strong>固定长度</strong>（512 token + 10-20% 重叠）：基线。重叠防止答案恰好被切断。</li>
+    <li><strong>结构感知</strong>：按标题/段落/代码块边界切（Markdown/HTML 天然有结构），语义完整性显著更好。</li>
+    <li><strong>父子块</strong>（small-to-big）：用小块（精准匹配）做检索，命中后返回其所在的大块（完整上下文）给模型——检索精度与上下文完整性解耦，生产最常用的提升技巧。</li>
+    <li><strong>上下文增强</strong>：给每块预先附上「这段来自《X 文档》Y 章节，讲的是 Z」的标头（可用 LLM 批量生成）——解决「块离开文档就失去指代」的问题（块里的「该政策」指什么？）。</li>
+  </ul>
+
+  <h2 id="sec6">生产级检索：混合召回与重排序</h2>
+  <p>实验室实验③的工程化：语义检索懂同义改写但对<strong>精确字符串</strong>（型号、报错码、人名）反而不如 BM25 关键词检索。生产标准是<strong>两路召回 + 融合 + 重排</strong>：</p>
+  <ol>
+    <li><strong>混合召回</strong>：BM25 取 top-50 ∪ 向量取 top-50。</li>
+    <li><strong>RRF 融合</strong>：不比较两路异构的分数，只用排名——$\text{RRF}(d) = \sum_r \frac{1}{60 + \text{rank}_r(d)}$，简单到不像话但稳健有效。</li>
+    <li><strong>Cross-encoder 重排</strong>：把 query 和每个候选<strong>拼在一起</strong>过一遍小模型打分（§2 说的精度天花板更高的那种），对融合后的 top-20 精排出 top-5。双塔召回（快而糙）+ 交叉重排（慢而准）的两级漏斗，和推荐系统的召回/精排完全同构。</li>
+  </ol>
+
+  <h2 id="sec7">RAG 评估与失败模式清单</h2>
+  <p>RAG 是管线，评估必须<strong>分段归因</strong>（第 8 章评测先行方法论的 RAG 版）：</p>
+  <table>
+    <tr><th>维度</th><th>问题</th><th>度量</th></tr>
+    <tr><td>检索质量</td><td>该找的找到了吗</td><td>Recall@k / MRR（需要标注的 query→相关块对）</td></tr>
+    <tr><td>忠实度</td><td>答案是否只基于检索内容</td><td>LLM-as-judge 逐句核对引用（RAGAS 思路）</td></tr>
+    <tr><td>答案相关性</td><td>是否回答了问题本身</td><td>LLM-as-judge / 人工抽检</td></tr>
+  </table>
+  <p>失败模式清单（按管线位置排查，附最常见解药）：</p>
+  <ul>
+    <li><strong>检索不到</strong>：词汇鸿沟 → 混合检索；查询太口语 → 查询改写（让 LLM 把问题改写成检索友好的形式，或 HyDE：先生成假想答案再用它检索）。</li>
+    <li><strong>检索到但没用上</strong>：<strong>lost in the middle</strong>——模型对长上下文中部的内容注意力显著弱于首尾。解药：重排后把最相关的放最前/最后、控制塞入块数（多 ≠ 好，无关块是噪声）。</li>
+    <li><strong>上下文冲突</strong>：检索到的内容与参数知识或彼此矛盾，模型缝合出幻觉 → 提示词明确「仅依据资料，冲突时指出」+ 知识库去重去旧版本。</li>
+    <li><strong>该拒不拒</strong>：检索空手而归模型仍硬答 → 设相似度阈值，低于则明确说「资料中没有」。</li>
+  </ul>
+
+  <h2 id="sec8">长上下文 vs RAG 与 Agentic RAG</h2>
+  <p>「上下文都 1M token 了，把全部文档塞进去不就行了？」三个理由让 RAG 死不了：<strong>成本</strong>（第 9 章刚算过：每次请求付全库 token 的 prefill 钱，KV cache 吃显存；检索只付 top-5 块）；<strong>精度</strong>（lost in the middle 在百万 token 下更严重——大海捞针评测好看，多针推理仍掉链子）；<strong>权限与时效</strong>（检索层天然支持逐用户 ACL 过滤和秒级增量更新，塞上下文做不到）。实践是光谱：文档 <50K token 直接塞（缓存还便宜，第 9 章），大库用 RAG，两者混用。</p>
+  <p>演进方向是 <strong>Agentic RAG</strong>：检索不再是「一次查询一次生成」的固定管线，而是把<strong>搜索变成 Agent 的工具</strong>——模型自己决定查不查、查什么、查几轮，对结果不满意就改写查询再查，跨文档多跳推理。这正是下一章的主题：当 LLM 拿到工具和循环，一切管线都变成了它的决策。</p>
+
+  <h2 id="sec9">代码实战：60 行最小 RAG</h2>
+  <span class="code-label">python · minimal_rag.py（sentence-transformers + numpy，无需向量库）</span>
+  <pre><code>import numpy as np
+from sentence_transformers import SentenceTransformer, CrossEncoder
+
+# ---- 离线：建库（双塔的文档侧，预计算一次） ----
+docs = open('knowledge.md').read().split('\n## ')        # 结构感知分块：按二级标题
+embedder = SentenceTransformer('BAAI/bge-m3')             # 中英双语 embedding
+doc_vecs = embedder.encode(docs, normalize_embeddings=True)  # (n, 1024)，归一化后点积=余弦
+
+# ---- 在线：检索 + 重排 + 生成 ----
+def retrieve(query, k_recall=20, k_final=5):
+    q = embedder.encode([query], normalize_embeddings=True)
+    sims = doc_vecs @ q.T                                 # 一行矩阵乘=全库余弦相似度
+    cand = np.argsort(-sims[:, 0])[:k_recall]             # 召回 top-20（玩具规模暴力扫；上量换 HNSW）
+    reranker = CrossEncoder('BAAI/bge-reranker-v2-m3')    # 交叉编码器精排
+    scores = reranker.predict([(query, docs[i]) for i in cand])
+    return [docs[cand[i]] for i in np.argsort(-scores)[:k_final]]
+
+def answer(query):
+    chunks = retrieve(query)
+    context = '\n\n'.join(f'[资料{i+1}] {c}' for i, c in enumerate(chunks))
+    prompt = (f"仅依据下列资料回答，资料中没有的信息明确说「资料中未提及」，"
+              f"并标注引用的资料编号。\n\n{context}\n\n问题：{query}")
+    return llm(prompt)   # 任意 LLM API；注意：context 置前可吃 prompt cache（第 9 章）
+
+print(answer("退款多久到账？"))   # → 依据[资料2]，3-5 个工作日原路退回。</code></pre>
+
+  <details class="think">
+    <summary>把第 9 章的成本工程用在 RAG 上：这个 prompt 的结构哪里还能优化？</summary>
+    <div class="answer">把<strong>固定不变的指令部分置于最前</strong>（已做对），但 context 每次都变、又排在 query 前——意味着每次请求的缓存命中止步于指令结尾。两个改进：①若知识库小且查询分布集中，热门 chunk 组合会重复出现，可按「常用块固定顺序拼接」提高前缀重合度；②把指令+few-shot 示例做厚（反正全缓存），把可变部分压薄。更激进的方案：文档库整体塞进上下文吃长缓存（适合 <50K 的库，第 9 章光谱的左端）。成本视角会改变你的 prompt 结构设计——这是把两章知识拧在一起用。</div>
+  </details>
+
+  <h2 id="sec10">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch10"></div>
+
+  <div class="chapter-nav">
+    <a href="09-llm-inference.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 9 章 · LLM 推理与部署</div></a>
+    <a href="11-agentic-ai.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 11 章 · Agentic AI 系统设计（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "RAG 主要解决参数化知识的哪三个缺陷？",
+    opts: [
+      "推理慢、显存大、价格高",
+      "时效性（训练截止后失明）、可靠性（有损压缩导致幻觉且不可溯源）、覆盖面（私有数据不在训练集）",
+      "上下文短、词表小、语言单一",
+      "对齐差、安全弱、偏见多"
+    ],
+    a: 1,
+    explain: "把「回忆」改成「引用」：检索层可以秒级更新、答案可溯源到具体文档、私有数据无需进权重。注意 RAG 不是替代参数知识，而是给它配一个可控的外部存储。"
+  },
+  {
+    q: "实验室里「钱能退吗」在关键词模式下零结果、语义模式下精准命中，说明 embedding 解决了什么？",
+    opts: [
+      "检索速度问题",
+      "词汇鸿沟：用户措辞与文档措辞不同（钱↔退款），词面匹配失败，但语义空间中两者距离近",
+      "文档太长的问题",
+      "多语言问题"
+    ],
+    a: 1,
+    explain: "对比学习把「相关」训练成「距离近」，同义改写、口语化、甚至跨语言的查询都能命中。但精确字符串（型号/报错码）反而是 BM25 的主场——所以生产用混合检索。"
+  },
+  {
+    q: "双塔（bi-encoder）与 cross-encoder 的核心权衡是？",
+    opts: [
+      "双塔精度高但慢，cross-encoder 快但糙",
+      "双塔可离线预计算文档向量、查询时只算一次嵌入（快），但 query-文档无交互（精度上限低）；cross-encoder 反之",
+      "两者只是名字不同",
+      "cross-encoder 不能用于文本"
+    ],
+    a: 1,
+    explain: "双塔把文档侧计算移到离线——RAG 能毫秒响应的根基；代价是相似度只能在两个独立向量间算。生产解法是两级漏斗：双塔召回 top-50，cross-encoder 精排 top-5。"
+  },
+  {
+    q: "HNSW 的「先坐飞机再骑车」指的是？",
+    opts: [
+      "先用 GPU 后用 CPU",
+      "顶层稀疏图长程边快速逼近目标区域，逐层下降到稠密底层做精细局部搜索，跳数 O(log n)",
+      "先关键词检索再向量检索",
+      "先压缩向量再解压"
+    ],
+    a: 1,
+    explain: "多层可导航小世界图：上层是洲际航线，下层是市内街道。换来的是近似（召回 95-99%，efSearch 可调）+ 内存开销（边表）+ 增删较贵——这组权衡是所有 ANN 索引的常态。"
+  },
+  {
+    q: "父子块（small-to-big）策略要解耦的矛盾是？",
+    opts: [
+      "中文和英文的分块差异",
+      "小块检索更精准（语义集中）但上下文不完整；大块上下文完整但检索目标模糊——用小块检索、返回大块生成",
+      "向量维度和存储成本",
+      "检索速度和重排速度"
+    ],
+    a: 1,
+    explain: "检索单元和生成单元本就不必是同一个东西。同族技巧还有上下文增强（给块附加「来自X文档Y节」的标头，解决块的指代失语）。分块是 RAG 质量的隐形上限。"
+  },
+  {
+    q: "RRF 融合 Σ 1/(60+rank) 的聪明之处是？",
+    opts: [
+      "它给语义检索更高权重",
+      "只用排名不用分数——BM25 分数和余弦相似度量纲完全不同没法直接加权，排名是天然归一化的",
+      "60 是经过精确推导的常数",
+      "它能去除重复文档"
+    ],
+    a: 1,
+    explain: "异构检索器的分数不可比，排名永远可比。常数 60 抑制「只在一路排第一」的极端项。简单、无需调参、稳健——混合检索的默认融合方式。"
+  },
+  {
+    q: "「lost in the middle」现象对 RAG 的工程指导是？",
+    opts: [
+      "把所有检索结果都塞进上下文",
+      "模型对长上下文中部注意力弱：重排后把最相关块放首/尾，控制塞入数量——更多块≠更好答案",
+      "只使用一个检索块",
+      "把上下文长度调到最大"
+    ],
+    a: 1,
+    explain: "无关块不是免费的填充而是噪声+成本（第9章：input token 是钱）。这也是「长上下文取代 RAG」论的软肋之一：塞得进 ≠ 用得好。"
+  },
+  {
+    q: "长上下文模型不能完全取代 RAG 的三个理由是？",
+    opts: [
+      "上下文窗口永远不够大",
+      "成本（每请求付全库 prefill+KV 显存）、精度（中部失焦/多跳推理掉链）、权限与时效（检索层支持逐用户 ACL 和秒级增量更新）",
+      "RAG 的代码已经写好了",
+      "长上下文模型不支持中文"
+    ],
+    a: 1,
+    explain: "实践是光谱：<50K 的库直接塞（配 prompt cache 很便宜）、大库 RAG、混用常见。决策依据是第 9 章的成本框架+本章的失败模式，不是站队。"
+  },
+  {
+    q: "Agentic RAG 与传统 RAG 管线的本质区别是？",
+    opts: [
+      "用了更大的向量库",
+      "检索从固定管线变成模型可调用的工具：模型自主决定查不查、查什么、查几轮、不满意就改写再查",
+      "不再需要 embedding",
+      "只是营销术语"
+    ],
+    a: 1,
+    explain: "固定管线：每问必查一次、查完必答。Agentic：复杂问题多跳检索、简单问题跳过检索、检索失败换关键词重试。控制流从工程师手里移交给模型——这正是第 11 章 Agent 的定义。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/retrieval.js"></script>
+</body>
+</html>

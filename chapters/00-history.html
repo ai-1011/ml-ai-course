@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>序章 · AI 七十年：交互式历史时间轴 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 00 / history · 序章 · 预计学习时间 45-60 分钟</p>
+  <h1>AI 七十年<br>一部<em>过山车</em>简史</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/00-history.m4a"></audio>
+    </div>
+  </div>
+
+  <p class="lead">人工智能不是一条直线冲向今天的。它经历了两次狂热的春天、两次彻骨的寒冬、几场路线战争（符号主义 vs 连接主义、规则 vs 学习），以及若干次「整个领域被一篇论文改写」的瞬间。理解这段历史不只是怀旧——<strong>每一次寒冬的成因（过度承诺）、每一次爆发的配方（算法×数据×算力同时就位），在今天依然在重演</strong>。</p>
+
+  <h2>交互式时间轴：1943 → 现在</h2>
+  <p>下面是一张可以无限拖动和缩放的画布。七条泳道对应 AI 的七条主线，圆点越大代表事件越重要。<strong>用滚轮把 2012-2026 那段放大看看</strong>——你会直观感受到「最近十年发生的事比前七十年加起来还多」是什么概念。</p>
+
+  <div class="tl-wrap bbox">
+    <div class="tl-toolbar">
+      <div class="tl-jumps">
+        <button data-tl-jump="1984,0">⊙ 全景</button>
+        <button data-tl-jump="1956,28">1956 诞生</button>
+        <button data-tl-jump="1986,28">1986 反向传播</button>
+        <button data-tl-jump="2014,42">2012 深度学习革命</button>
+        <button data-tl-jump="2019,42">2017 Transformer</button>
+        <button data-tl-jump="2024.3,60">2022 LLM 时代</button>
+        <button data-tl-jump="2025.5,90">现在</button>
+      </div>
+    </div>
+    <canvas id="tl-canvas"></canvas>
+    <div id="tl-legend"></div>
+    <div id="tl-detail"></div>
+  </div>
+
+  <div class="note">这张图收录了约 55 个里程碑，每个节点点开都有技术含量的解读（不是「某年某模型发布」的流水账）。它会随课程迭代持续扩充——时间轴右端是开放的，就像这个领域本身。</div>
+
+  <h2>第一幕（1943-1973）：诞生与第一个春天</h2>
+  <p>AI 的起点不是计算机科学，而是<strong>神经科学与逻辑学的联姻</strong>：1943 年 McCulloch 和 Pitts 证明神经元网络可以实现任意逻辑运算。1950 年图灵给出了「何为智能」的可操作判据。1956 年达特茅斯会议上「Artificial Intelligence」正式命名建科。</p>
+  <p>随后二十年，两条路线同时萌芽却命运迥异：<strong>符号主义</strong>（逻辑、搜索、规则）成为主流正统——下棋程序、定理证明器、ELIZA；<strong>连接主义</strong>（神经网络）则在 1957 年感知机的狂热后，被 1969 年 Minsky 的《Perceptrons》一书证明「单层网络连 XOR 都学不会」而打入冷宫。</p>
+  <div class="warn">第一次寒冬（约 1974-1980）的直接原因是<strong>过度承诺</strong>：研究者向政府许诺十年内实现通用智能与全自动翻译，结果连基本问题都没解决。1973 年英国《莱特希尔报告》全盘否定 AI 研究价值，经费断崖。记住这个模式——「承诺-失望-撤资」的循环在 AI 历史上不止发生一次，今天讨论「AGI 何时到来」时这段历史依然是最好的清醒剂。</div>
+
+  <h2>第二幕（1980-1995）：专家系统的泡沫与连接主义复兴</h2>
+  <p>80 年代 AI 靠<strong>专家系统</strong>重新拿到商业入场券：把人类专家的知识写成几千条 if-then 规则。XCON 每年为 DEC 省下数千万美元，日本启动「第五代计算机」计划，美国回应性投入——第二个春天。但规则库的维护成本随规模爆炸，泡沫在 1987 年后破裂，第二次寒冬来临。</p>
+  <p>真正的火种在冷宫里点燃：1986 年反向传播让多层网络可训练（直接回应了 1969 年的批判），1989 年 LeCun 的 CNN 开始读手写支票，1997 年 LSTM 解决了循环网络的梯度消失。连接主义者在无人喝彩的年代里把基础设施一块块垒好——<strong>Hinton、LeCun、Bengio 后来共享图灵奖，奖励的正是这段坐冷板凳的岁月</strong>。</p>
+
+  <h2>第三幕（1995-2011）：统计学习的黄金年代</h2>
+  <p>两次寒冬教会了这个领域谦卑：别谈「智能」，先解决具体问题。SVM（1995）以漂亮的凸优化理论和小数据下的强悍表现统治学术界；随机森林、Boosting 把「群体智慧」工程化；机器学习悄悄进入垃圾邮件过滤、信用评分、搜索排序——<strong>AI 无处不在，只是没人叫它 AI</strong>。这一时期沉淀的方法论（训练/测试分离、交叉验证、正则化）是第 1 章刚学过的全部基本功。</p>
+  <p>同时，三个看似无关的事件在为引爆点蓄能：互联网积累了海量数据；李飞飞 2009 年发布 ImageNet；NVIDIA 的游戏显卡被发现极适合矩阵运算（2007 年 CUDA 发布）。<strong>算法、数据、算力——三要素即将齐备。</strong></p>
+
+  <h2>第四幕（2012-2016）：深度学习革命</h2>
+  <p>2012 年 9 月 30 日，AlexNet 在 ImageNet 竞赛上把错误率从 26.2% 砍到 15.3%。这个数字的冲击力在于断崖：往年冠军每年挤牙膏式地提升 1-2 个百分点。三年内，计算机视觉的所有子领域全部被 CNN 重写；2015 年 ResNet 在 ImageNet 上超过人类水平；2016 年 AlphaGo 的第 37 手让全世界——尤其是中国和韩国——直观看到了机器的「直觉」。</p>
+  <div class="insight">为什么是 2012 年？AlexNet 论文里的每个组件（CNN 1989、反向传播 1986、GPU 训练 2009 已有人尝试）都不是新的。新的是<strong>它们第一次在足够大的数据（ImageNet）和足够强的算力（GTX 580 × 2）上同时就位</strong>。这是本课程会反复出现的主题：AI 的跃迁很少来自全新理论，更多来自「旧思想终于等到了它需要的规模」。</div>
+
+  <h2>第五幕（2017-2021）：Transformer 与规模化定律</h2>
+  <p>2017 年的《Attention Is All You Need》本来只是一篇机器翻译论文，却意外提供了一个<strong>完美适配 GPU 并行、且性能随规模平滑增长</strong>的通用架构。GPT 系列开始了一场豪赌：把同一个架构每代放大十倍、一百倍。2020 年 GPT-3（175B）证明赌对了——规模不仅带来量变，还涌现出「看几个例子就会做新任务」的质变能力。同年 Scaling Laws 论文把「砸算力买智能」变成可计算的工程决策。</p>
+
+  <h2>第六幕（2022-现在）：LLM 与 Agent 时代</h2>
+  <p>2022 年 11 月 30 日 ChatGPT 上线。两个月一亿用户。此后的节奏你大概亲历过：GPT-4 与闭源化、LLaMA 与开源生态、多模态、o1/R1 的推理模型与「测试时计算」新维度、MCP 与工具生态、Agentic Coding 改写软件工程……<strong>时间轴在这里变得拥挤，不是错觉，而是这个领域真实的加速度</strong>。把时间轴拉到最右端：2026 年的前沿问题——长时程智能体、多智能体协作、可验证奖励的 RL——正是本课程第 8 章和第 11 章要深入的技术细节。</p>
+
+  <p>历史讲到这里，看一部纪录片正合适。DeepMind 官方的《AlphaGo》全片记录了 2016 年首尔对局——既是第四幕高潮的影像档案，也是理解「机器直觉」冲击力的最佳素材：</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01 · 纪录片</span>
+    <div class="video-frame" data-yt="WXuK6gekU1Y"></div>
+    <div class="video-meta">
+      <div class="v-title">AlphaGo - The Movie（AlphaGo 纪录片）</div>
+      <div class="v-author">DeepMind 官方 <span class="v-duration">1:30:27</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 重点片段</summary>
+      <ul>
+        <li><span class="ts">36:00</span> 第二局第 37 手「肩冲」：解说员的错愕、樊麾的顿悟。AlphaGo 评估这手棋人类下出的概率是万分之一——它不是在模仿人类，而是在自我对弈中找到了人类没探索过的策略空间。</li>
+        <li><span class="ts">1:10:00</span> 第四局李世石的第 78 手「神之一手」反杀——人类在绝境中的创造力同样震撼，AlphaGo 的价值网络当场崩溃。</li>
+        <li>看的时候想一个问题：AlphaGo 的配方（自我对弈+强化学习+价值网络）和今天训练推理模型（o1/R1）的配方有多像？第 8 章会给出答案。</li>
+        <li>建议开启字幕（设置 → 字幕 → 自动翻译 → 中文）。</li>
+      </ul>
+    </details>
+  </div>
+
+  <details class="think">
+    <summary>两次 AI 寒冬有什么共同的结构性原因？今天的 LLM 热潮会重蹈覆辙吗？</summary>
+    <div class="answer">共同结构：①承诺超出当时算力/数据可支撑的能力上限；②资助方（政府/企业）以「通用智能」为预期，而交付物只是窄域工具；③缺乏可量化的进度指标，导致信心崩塌时无法证伪悲观叙事。<br><br>今天的不同点：LLM 已有真实大规模营收（API、订阅、编程助手），技术有 Scaling Laws 这样的可外推工程定律，且能力以可测的 benchmark 持续推进——这是前两次寒冬时完全不存在的「地面真值」。相同点：对 AGI 时间表的承诺再次跑在证据前面，数据中心资本开支以千亿美元计。结论留给你：泡沫与革命从来不互斥——互联网泡沫破了，互联网本身却是真的。</div>
+  </details>
+
+  <h2>章节测验</h2>
+  <div class="quiz" data-quiz-id="ch0"></div>
+
+  <div class="chapter-nav">
+    <a href="../index.html"><div class="nav-label">◀ PREV</div><div class="nav-title">课程主页</div></a>
+    <a href="01-ml-foundations.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 1 章 · 机器学习入门与核心概念</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "1969 年《Perceptrons》一书为什么能把神经网络研究打入十余年冰期？",
+    opts: [
+      "它证明了神经网络永远无法实现任何智能",
+      "它严格证明单层感知机无法解决 XOR 等线性不可分问题，并悲观评估了多层网络的前景",
+      "它揭露了感知机实验数据造假",
+      "它证明反向传播算法在数学上不成立"
+    ],
+    a: 1,
+    explain: "Minsky & Papert 的数学批判只针对「单层」感知机——多层网络其实可以解决 XOR，但当时没有有效的训练算法。1986 年反向传播的普及正是对这本书的回应。教训：对一项技术「当前形态」的正确批判，可能被错误地外推为对「整条路线」的否定。"
+  },
+  {
+    q: "两次 AI 寒冬最核心的共同成因是？",
+    opts: [
+      "硬件发展停滞",
+      "研究者承诺远超当时技术能力上限，预期破灭后资助撤离",
+      "战争导致科研中断",
+      "神经网络路线被证明是错的"
+    ],
+    a: 1,
+    explain: "1973 年莱特希尔报告和 1987 年专家系统泡沫破裂，背后都是「承诺-失望-撤资」循环：通用智能、全自动翻译等承诺远超当时的数据与算力上限。这也是今天讨论 AGI 时间表时最值得参考的历史模式。"
+  },
+  {
+    q: "深蓝（1997）与 AlphaGo（2016）的本质区别是什么？",
+    opts: [
+      "深蓝算力更弱所以水平更低",
+      "深蓝靠人工评估函数+暴力搜索，没有学习；AlphaGo 的策略/价值网络从自我对弈中学习而来",
+      "AlphaGo 的搜索速度比深蓝快",
+      "没有本质区别，都是搜索算法"
+    ],
+    a: 1,
+    explain: "深蓝是符号主义路线的巅峰：评估函数由国际象棋大师手工调校，机器只负责每秒搜 2 亿个局面。AlphaGo 的评估能力（价值网络）和棋感（策略网络）是从数据和自我对弈中「学」出来的——这正是「规则 vs 学习」两条路线的分水岭对照。"
+  },
+  {
+    q: "为什么深度学习革命发生在 2012 年，而不是反向传播成熟的 1990 年代？",
+    opts: [
+      "因为 2012 年才发明了卷积神经网络",
+      "因为算法×大规模数据（ImageNet）×并行算力（GPU/CUDA）三要素直到此时才同时就位",
+      "因为 2012 年数学上证明了深层网络的收敛性",
+      "因为之前的研究者没想到把网络做深"
+    ],
+    a: 1,
+    explain: "AlexNet 的组件几乎都是旧的：CNN（1989）、反向传播（1986）。缺的是燃料——1400 万张标注图片（2009 年才有）和能在合理时间内训完的算力（CUDA 2007 年发布）。「旧思想等到了它需要的规模」是 AI 跃迁的反复模式，GPT-3 同理。"
+  },
+  {
+    q: "2017 年 Transformer 论文最初是为了解决什么任务而提出的？",
+    opts: ["图像分类", "机器翻译", "语音识别", "下围棋"],
+    a: 1,
+    explain: "《Attention Is All You Need》是一篇机器翻译论文（WMT 英德/英法任务）。作者们当时不会想到这个架构会统一 NLP、视觉（ViT）、蛋白质结构（AlphaFold）、视频生成（Sora）……通用性来自两点：完全并行的训练（吃满 GPU）和随规模平滑提升的性能（scaling 友好）。"
+  },
+  {
+    q: "o1 / DeepSeek-R1 这类推理模型（2024-2025）展示的新 scaling 维度是什么？",
+    opts: [
+      "更多的预训练数据",
+      "更大的参数量",
+      "测试时计算——让模型生成更长的思维链、思考更久来换取更高准确率",
+      "更长的上下文窗口"
+    ],
+    a: 2,
+    explain: "在预训练 scaling 收益放缓的背景下，推理模型开辟了第二条曲线：用强化学习教会模型生成长思维链，推理时「多想一会儿」就能持续提分。算力的投放从训练时延伸到了推理时——这是 2024 年后大模型竞争格局的关键变量，第 8 章详讲训练方法（RLVR/GRPO）。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/timeline.js"></script>
+</body>
+</html>

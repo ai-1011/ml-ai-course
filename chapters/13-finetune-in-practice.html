@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 13 章 · 实战：垂直场景的小模型后训练 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 13 / capstone · 全课程收官实战 · 预计实操时间 1-2 个周末</p>
+  <h1>实战收官<br>让小模型学会画<em>像素画</em></h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/13-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <p class="lead">这一章没有新理论——它把前面 13 章的知识拧成一个<strong>可以在你自己的 Mac 上跑通的端到端项目</strong>：用 LoRA+SFT 让一个 4B-9B 的开源小模型，稳定输出结构化的像素画 JSON。每一步标注了它回收的章节。做完它，你就完成了从「学过」到「做过」的跨越。</p>
+
+  <div class="toc">
+    <div class="toc-title">项目路线图（八步）</div>
+    <ol>
+      <li><a href="#sec1">任务定义与 Schema 设计</a></li>
+      <li><a href="#sec2">交互实验室：校验器本器</a></li>
+      <li><a href="#sec3">评测先行：eval.py 与 0/12 基线</a></li>
+      <li><a href="#sec4">数据集工程：合成 + 过滤管线</a></li>
+      <li><a href="#sec5">基座选型：一场对照实验</a></li>
+      <li><a href="#sec6">训练：LoRA 验证 → 过夜全量</a></li>
+      <li><a href="#sec7">失败案例分析与数据迭代</a></li>
+      <li><a href="#sec8">部署、成本核算与 Agent 化</a></li>
+      <li><a href="#sec9">毕业测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">第一步：任务定义与 Schema 设计</h2>
+  <p>回收第 11 章任务设计学的第一条：<strong>收窄任务面</strong>。不做「AI 画图」，做「生成符合此 schema 的 JSON」：</p>
+  <span class="code-label">schema · pixel_art_v1</span>
+  <pre><code>{
+  "size": 8 | 16 | 32,                  // 画布边长
+  "palette": ["#RRGGBB", ...],          // 2-16 个十六进制颜色
+  "pixels": [[int, ...], ...]           // size×size 矩阵，值为 palette 索引
+}</code></pre>
+  <p>这个表示选择本身就是项目一半的成功（第 8 章论证过 vs 扩散模型）：<strong>每条规则都可程序化判定</strong>——JSON 可解析、字段齐全、hex 合法、矩阵矩形、索引不越界。于是同一个 <code>validate()</code> 函数通吃三件事：<strong>评测打分、训练数据过滤、（进阶）RLVR 奖励</strong>（第 8 章监督信号进化轴的终点站）。可验证性不是运气，是设计出来的。</p>
+
+  <h2 id="sec2">交互实验室：校验器本器</h2>
+  <p>下面就是这个校验器的网页版。<strong>必做实验：① 依次点三个错误样例</strong>——调色板越界（模型「想用」没声明的颜色）、行长不齐（长序列数错数，token 化的诅咒，第 7 章）、非法色值（把自然语言色名当 hex）——这三类就是真实训练前小模型最常犯的错；<strong>② 直接在文本框里改 JSON</strong>，看校验逐条变红变绿、画布实时重绘（非法格子亮红色）。</p>
+
+  <div class="playground bbox">
+    <h4>pixel_art.validate_and_render(json)</h4>
+    <p class="pg-hint">左边可以随意编辑 · 右边即时渲染 + 逐条校验 · 注意 PASS/FAIL 同时驱动评测/清洗/奖励三件事</p>
+    <div id="pj-lab"></div>
+  </div>
+
+  <h2 id="sec3">第二步：评测先行——eval.py 与 0/12 基线</h2>
+  <p>第 8 章方法论第一条：<strong>训练之前先有评测</strong>。12 个分层用例（4 易：单色块；4 中：指定物体+配色；4 难：风格约束+尺寸 32），每例跑 <code>validate()</code> + 任务断言：</p>
+  <span class="code-label">python · eval.py（核心逻辑，与上面实验室的 JS 校验器逐条对应）</span>
+  <pre><code>import json, re, sys
+from mlx_lm import load, generate
+
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+def validate(text: str) -> tuple[bool, str]:
+    try: d = json.loads(extract_json(text))           # 模型可能裹 markdown，先抽取
+    except Exception as e: return False, f'parse: {e}'
+    if not all(k in d for k in ('size','palette','pixels')): return False, 'missing fields'
+    if not (2 <= len(d['palette']) <= 16 and all(HEX.match(c) for c in d['palette'])):
+        return False, 'bad palette'
+    px, n = d['pixels'], d['size']
+    if len(px) != n or any(len(r) != n for r in px): return False, 'not rectangular'
+    if any(not (0 <= v < len(d['palette'])) for r in px for v in r): return False, 'index OOB'
+    return True, 'ok'
+
+model, tok = load(sys.argv[1])                         # 基座或 adapter 路径
+cases = [json.loads(l) for l in open('eval_cases.jsonl')]
+passed = 0
+for c in cases:
+    out = generate(model, tok, prompt=render_chat(c['instruction']), max_tokens=2048)
+    ok, why = validate(out)
+    print(('✓' if ok else '✗'), c['id'], why)
+    passed += ok
+print(f'{passed}/{len(cases)} pass')</code></pre>
+  <p>跑基座模型（如 Qwen3-4B-Instruct）的预期结果：<strong>0/12 到 2/12</strong>——它会输出大致像样但行长不齐、索引越界的 JSON（实验室里的错误②③）。这个数字就是一切后续工作的参照系。</p>
+
+  <h2 id="sec4">第三步：数据集工程——合成 + 过滤管线</h2>
+  <p>目标 3000-5000 条「指令 → 标准 JSON」（MLX 社区经验的甜点区间）。管线（第 7 章 FineWeb 思想的微缩版）：</p>
+  <ol>
+    <li><strong>种子</strong>：手工精写 30-50 条覆盖全部难度档（第 8 章 LIMA：质量>数量，种子定调）。</li>
+    <li><strong>程序化生成一半数据</strong>：像素画的妙处——<strong>可以反向生成</strong>：程序随机组合「物体模板×调色板×尺寸」画出合法 JSON，再让强模型为它写自然语言指令（「画一只戴帽子的青蛙，复古绿色调」）。指令是生成的，<strong>答案是构造的、天然 100% 合规</strong>。</li>
+    <li><strong>强模型合成另一半</strong>：旗舰模型按种子风格批量产「指令+JSON」对，<strong>每条过 validate()，不合规直接丢弃</strong>——校验器在这里第二次上岗。</li>
+    <li><strong>多样性审计</strong>：按物体类别/配色风格/尺寸分桶统计，缺哪类补哪类（防数据集偏科→模型偏科）。</li>
+  </ol>
+  <p>格式为 chat JSONL（第 8 章 template+loss mask），13M token 量级。</p>
+
+  <h2 id="sec5">第四步：基座选型——一场对照实验</h2>
+  <p>候选：4B dense / 8B dense / 同级混合架构（线性注意力系）/ 小 MoE。直接给第 7 章讲过的真实结论与方法：</p>
+  <ul>
+    <li><strong>对照实验</strong>（一次只动一个变量）：同机、同数据子集（500 条）、同 LoRA 配置，各训 100 步记录吞吐与显存——曾有真实案例测得 <strong>dense 比 delta-net 系混合架构快 15 倍、省 3/4 内存</strong>，根因 100% 是 mlx-lm 对新算子的实现成熟度。<strong>30 分钟的对照实验，避免一整夜的白跑。</strong></li>
+    <li><strong>MoE 出局的理由</strong>（第 7 章细账）：统一内存里塞全部 experts 的代价 + 小数据微调路由易失衡 + 框架支持参差。</li>
+    <li><strong>结论：4B dense 起步</strong>——先用最小可行模型把闭环跑通（管线的正确性与模型大小无关），质量不够再上 8B/9B。</li>
+  </ul>
+
+  <h2 id="sec6">第五步：训练——LoRA 验证 → 过夜全量</h2>
+  <span class="code-label">shell · 两段式训练计划</span>
+  <pre><code># —— 阶段A：LoRA 管线验证（约 20 分钟，第 8 章计算器算过显存账） ——
+python -m mlx_lm lora --model Qwen/Qwen3-4B-Instruct \
+  --train --data ./data --iters 600 --batch-size 4 \
+  --num-layers 16 --learning-rate 1e-5            # 600步≈3 epoch（小子集）
+python eval.py ./adapters                          # 期望：0/12 → 6-9/12，loss 平滑下降
+# 这一步回答的问题是「管线对不对」，不是「质量好不好」
+
+# —— 阶段B：全量数据过夜跑（约 13M token，8B 每 epoch 3-4 小时 / 4B 减半） ——
+python -m mlx_lm lora --model Qwen/Qwen3-8B-Instruct \
+  --train --data ./data_full --iters 2400 --batch-size 4 \
+  --num-layers 32 --learning-rate 1e-5 \
+  --steps-per-eval 200 --val-batches 25            # 睡前启动，醒来看 val loss 曲线</code></pre>
+  <p>节奏就是第 8 章说的：<strong>白天建数据和评测，晚上跑训练，早上看分数</strong>。值得盯的三个信号：val loss 跟 train loss 同降（不过拟合，第 1 章）、生成样例的行长错误率（最顽固的错误类型）、以及 loss 降但评测不动的情况（说明错不在拟合在数据——进下一步）。</p>
+
+  <h2 id="sec7">第六步：失败案例分析与数据迭代</h2>
+  <p>假设过夜后 <strong>9/12</strong>。错的 3 个不是噪声，是<strong>下一轮数据工程的工单</strong>（第 8 章对照实验纪律）：</p>
+  <table>
+    <tr><th>失败案例</th><th>诊断</th><th>对策</th></tr>
+    <tr><td>32×32 大图行长出错</td><td>长序列计数退化（数据里 32 尺寸样本只占 8%）</td><td>定向补 500 条 32×32 样本</td></tr>
+    <tr><td>「复古配色」风格漂移</td><td>风格词→调色板的映射数据稀疏</td><td>程序化生成时把风格词显式枚举进指令模板</td></tr>
+    <tr><td>偶发 markdown 包裹 JSON</td><td>SFT 数据全是裸 JSON，但 system prompt 没禁止</td><td>数据侧统一+system 明确「只输出 JSON」双保险</td></tr>
+  </table>
+  <p>两到三轮「评测→归因→补数据→重训」后稳定在 11-12/12，<strong>这套循环本身（数据集+评测+管线）就是你沉淀下来的资产</strong>——模型只是它的当前输出（第 7/8 章的判断在此闭环）。</p>
+
+  <h2 id="sec8">第七步：部署、成本核算与 Agent 化</h2>
+  <ul>
+    <li><strong>部署</strong>：<code>mlx_lm fuse</code> 合并 adapter → 4bit 量化（第 9 章：4bit 是悬崖前最后一站，对格式化输出任务几乎无损）→ 本地 OpenAI 兼容服务（<code>mlx_lm server</code>）。8B-int4 ≈ 4.5GB，一台 Mac mini 即可服务。</li>
+    <li><strong>成本核算</strong>（第 9 章估算器的实测版）：按单次生成 2.4K 入/0.7K 出，自托管边际成本约为 flash API 的 1/5-1/10、旗舰 API 的 1/200——在「remix 率 1/100」的漏斗下，10 万 DAU 的月生成成本从旗舰的数千美元压到两位数量级。<strong>更重要的是质变：成本低到可以把生成做进核心功能闭环，而不是省着用。</strong></li>
+    <li><strong>Agent 化集成</strong>（第 11 章）：把模型包成 Agent 的一个工具——<code>generate_pixel_art(prompt) → validate() → 失败则带错误信息重试一次 → 仍失败升级旗舰模型</code>。校验失败率就是线上监控指标，分层兜底保住尾部质量。</li>
+    <li><strong>进阶路标（RLVR）</strong>：validate() 是现成的可验证奖励——SFT 模型之上跑 GRPO（第 8 章），把「美观度」之外一切可程序判定的指标推向 100%。你已经拥有做这件事的全部知识。</li>
+  </ul>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01 · 实操参考</span>
+    <div class="video-frame" data-yt="yOcUCnLgvt8"></div>
+    <div class="video-meta">
+      <div class="v-title">Apple MLX Fine Tuning Guide（MLX 微调完整指南）</div>
+      <div class="v-author">Chris Hay <span class="v-duration">47:17</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 跟着做一遍，把本章命令落到键盘上</summary>
+      <ul>
+        <li>覆盖：数据集构建 → Qwen 系模型选型（500M-7B 对比）→ LoRA vs 全量 → 融合导出。</li>
+        <li>重点看他处理「模型遗忘」（防基座能力退化）与数据多样性的段落——对应本章第六步。</li>
+        <li>配套读：第 8 章的 MLX 命令速查 + LoRA 计算器选 r。</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="insight"><strong>课程完结。</strong>从第 1 章的一条回归直线，到此刻你能独立完成的完整后训练闭环——回头看序章那张时间轴：你已经走完了它收录的全部技术史，并且站在了最右端的空白处。接下来的迭代将由你自己书写。附录的信息源清单会帮你保持在前沿；这套课程站点（包括 PROGRESS.md 里的全部工程记录）就留作你的参考手册。</div>
+
+  <h2 id="sec9">毕业测验</h2>
+  <div class="quiz" data-quiz-id="ch13"></div>
+
+  <div class="chapter-nav">
+    <a href="12-frontier.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 12 章 · 多模态与前沿</div></a>
+    <a href="appendix-resources.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">附录 · 值得追踪的信息源</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "「可验证性是设计出来的」在本项目中的体现是？",
+    opts: [
+      "选了一个最强的模型",
+      "任务表示选择 JSON schema 而非自由像素：每条规则（hex/矩形/索引）都可程序判定，validate() 一个函数通吃评测、数据过滤、RLVR 奖励",
+      "雇了很多标注员",
+      "使用了区块链验证"
+    ],
+    a: 1,
+    explain: "对比扩散模型输出连续像素：无法精确校验、误差难定位。任务定义阶段的一个表示选择，决定了之后每个环节的成本与可靠性——这是全课程最值得带走的工程直觉之一。"
+  },
+  {
+    q: "为什么数据集里「程序化反向生成」的那一半特别有价值？",
+    opts: [
+      "生成速度快",
+      "答案是程序构造的、天然 100% 合规零噪声；只需让强模型为合法 JSON 配写指令——把「难生成易验证」反转成「易构造」",
+      "不需要 GPU",
+      "可以绕过版权问题"
+    ],
+    a: 1,
+    explain: "正向（指令→JSON）靠模型生成必有错漏；反向（程序画图→配指令）答案侧零缺陷。能反向构造数据的任务是后训练的福地——结构化输出类任务普遍具备这个性质。"
+  },
+  {
+    q: "训练前先花 30 分钟跑「同数据同配置只换架构」的对照实验，防的是什么？",
+    opts: [
+      "模型过拟合",
+      "框架对架构的实现成熟度陷阱：纸面 FLOPs 相近的架构实际吞吐可差 15 倍——一夜白跑的代价远高于半小时实验",
+      "数据泄露",
+      "显存溢出"
+    ],
+    a: 1,
+    explain: "第 7 章真实案例的实操化：mlx-lm 对 delta-net 系算子无融合 kernel，dense 快 15 倍省 3/4 内存。控制变量+小规模试跑是定位这类问题的唯一可靠方法。"
+  },
+  {
+    q: "两段式训练计划中，600 步 LoRA 阶段回答的问题是？",
+    opts: [
+      "模型的最终质量",
+      "管线的正确性：数据格式、loss 是否下降、评测分是否从 0 动起来——用 20 分钟验证整条链路，再投入过夜的全量训练",
+      "最优的学习率",
+      "模型的安全性"
+    ],
+    a: 1,
+    explain: "先小后大是训练的基本纪律：管线 bug（template 错位、loss mask 漏配）在 600 步内就会暴露，比过夜后发现便宜 30 倍。0→6/12 即管线有效信号，质量留给阶段 B。"
+  },
+  {
+    q: "「loss 在降但评测分不动」最可能指向？",
+    opts: [
+      "学习率太小",
+      "数据问题而非拟合问题：模型在更好地拟合训练分布，但训练分布没覆盖评测失败的模式（如 32×32 样本稀缺）——补数据而非调超参",
+      "评测代码写错了（唯一可能）",
+      "模型太小"
+    ],
+    a: 1,
+    explain: "失败案例分析表的核心逻辑：错的 3 个案例是数据工程的工单。「评测→归因→定向补数据→重训」的循环，比盲目调超参或加大模型有效得多——也便宜得多。"
+  },
+  {
+    q: "部署阶段对格式化输出任务做 4bit 量化「几乎无损」的原因是？",
+    opts: [
+      "4bit 对任何任务都无损",
+      "格式化输出的下一 token 分布通常高度确定（低熵），量化引入的微小 logit 扰动很难翻转 top-1 选择；开放创作类任务则更敏感",
+      "量化提升了模型能力",
+      "JSON 本身占空间小"
+    ],
+    a: 1,
+    explain: "结合第 9 章量化谱系与采样知识：低温+低熵任务对量化扰动鲁棒。收益直接：8B-int4≈4.5GB，一台 Mac mini 服务，自托管边际成本降到旗舰 API 的 1/200 量级。"
+  },
+  {
+    q: "Agent 化集成中「validate 失败→带错误重试→仍败升级旗舰」的设计综合了哪些原则？",
+    opts: [
+      "只是简单的 try-catch",
+      "第 11 章三件套：错误即观察（带错误信息重试）、分层兜底（低置信升级）、pass^k 思维（每步校验阻断错误向下游传播）",
+      "为了多调用几次 API",
+      "防止用户看到错误"
+    ],
+    a: 1,
+    explain: "单次 90% 的小模型 + 校验重试 + 旗舰兜底，系统级可靠性可超过裸用旗舰模型，成本却低一个量级——「系统设计补模型短板」是小模型生产化的全部要义。"
+  },
+  {
+    q: "课程终点回望：本项目沉淀下来的真正资产排序，最合理的是？",
+    opts: [
+      "训练出来的那个模型权重最值钱",
+      "评测集+数据管线+失败归因循环 > 模型权重：基座每半年换代，但这套系统能持续把任何新基座变成你的专用模型",
+      "GPU 硬件最值钱",
+      "提示词模板最值钱"
+    ],
+    a: 1,
+    explain: "第 7 章「垂直领域只做后训练」+ 第 8 章「数据集和管线是资产」的最终闭环：模型是系统的当前输出，系统本身才是复利。这也是为什么「有训练意识和数据闭环」比「训练到什么程度」更能定义一个团队的位置。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/pixeljson.js"></script>
+</body>
+</html>

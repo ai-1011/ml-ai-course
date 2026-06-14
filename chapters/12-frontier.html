@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 12 章 · 多模态与前沿 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 12 / frontier · 预计学习时间 120-150 分钟</p>
+  <h1>多模态与前沿<br>从<em>潜空间</em>到未竟之地</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/12-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">扩散模型：往回走的热力学</a></li>
+      <li><a href="#sec2">交互实验室：50 步去噪</a></li>
+      <li><a href="#sec3">从像素到潜空间：课程名字的回收</a></li>
+      <li><a href="#sec4">多模态 LLM：把一切变成 token</a></li>
+      <li><a href="#sec5">世界模型之争</a></li>
+      <li><a href="#sec6">评估方法论：测什么、怎么信</a></li>
+      <li><a href="#sec7">安全与可解释性前沿</a></li>
+      <li><a href="#sec8">三条未尽的曲线</a></li>
+      <li><a href="#sec9">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">扩散模型：往回走的热力学</h2>
+  <p>生成图像的难点：直接学 $p(\text{图像})$ 太难（GAN 的对抗博弈不稳定，第 0 章历史课讲过它的兴衰）。扩散模型把「生成」拆成一连串微小的去噪步骤。<strong>前向过程</strong>（固定的、无参数）：逐步把数据淹进高斯噪声。它有个优美的封闭式——任意时刻 $t$ 的加噪结果可以一步算出：</p>
+  $$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1-\bar\alpha_t}\,\varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I)$$
+  <p>$\bar\alpha_t$ 从 1（无噪）单调降到 ≈0（纯噪声）。<strong>反向过程</strong>才是学习的部分：训练一个网络 $\varepsilon_\theta(x_t, t)$，看着加噪图猜出「<strong>当初混进来的噪声是什么</strong>」：</p>
+  $$L = \mathbb{E}_{x_0, \varepsilon, t}\, \big\| \varepsilon - \varepsilon_\theta(x_t, t) \big\|^2$$
+  <p>看清楚这个损失——<strong>它就是第 1 章的 MSE 回归</strong>。整个图像生成的魔法，训练目标只是「预测噪声的回归题」：采样时从纯噪声出发，每步用预测的噪声往回退一小步，50 步后噪声变成图像。两个画龙点睛的细节：</p>
+  <ul>
+    <li><strong>文本条件</strong>：把 prompt 的嵌入（CLIP/T5 编码，第 0 章 CLIP 节点）通过 cross-attention 注入去噪网络——「去噪的方向」由文字掌舵。</li>
+    <li><strong>CFG（无分类器引导）</strong>：同时算「带条件」和「不带条件」的预测，朝两者差值方向外推 $\varepsilon_{cfg} = \varepsilon_{uncond} + w(\varepsilon_{cond} - \varepsilon_{uncond})$——把「文字说的那部分」放大 $w$ 倍。生成图「贴 prompt 程度」的滑块背后就是这个 $w$。</li>
+  </ul>
+
+  <h2 id="sec2">交互实验室：50 步去噪</h2>
+  <p>一只 16×16 像素猫（本课程像素画主线的回归），按上面的封闭式在噪声与图像间穿行。<strong>必做实验：① 点「逆向播放」看完整轨迹</strong>——注意结构出现的顺序：先大色块轮廓、后眼睛鼻子——<strong>去噪是由粗到细的频谱过程</strong>，这就是为什么扩散模型构图能力强；<strong>② 拖到 t=45 附近</strong>——人眼已无法辨认，但 √ᾱ 还有残值，信息论上 x₀ 没死透；<strong>③ 重采样噪声再播放</strong>——同一个 x₀ 配不同 ε 走不同轨迹：训练时模型见到的就是这无穷多条 (x_t, ε) 配对。</p>
+
+  <div class="playground bbox">
+    <h4>diffusion.forward_process(x₀, t)</h4>
+    <p class="pg-hint">诚实声明：这里展示的是前向公式的逆放（训练数据对长什么样）；真实采样从纯噪声出发、由 ε_θ 网络一步步导航——方向相同，轨迹由模型决定。</p>
+    <div id="diff-lab"></div>
+  </div>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01</span>
+    <div class="video-frame" data-yt="iv-5mZ_9CPY"></div>
+    <div class="video-meta">
+      <div class="v-title">But how do AI images & videos actually work?（AI 图像视频到底怎么工作）</div>
+      <div class="v-author">Welch Labs × 3Blue1Brown 合作 <span class="v-duration">37:32</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · §1-§3 的最佳影像版</summary>
+      <ul>
+        <li><span class="ts">05:00</span> 前向加噪与反向去噪的可视化——实验室的高维真身。</li>
+        <li><span class="ts">14:00</span> CLIP 如何连接文字与图像空间（第 0 章节点的深讲）。</li>
+        <li><span class="ts">24:00</span> CFG 引导强度的几何解释——w 调大为什么会「过饱和」。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec3">从像素到潜空间：课程名字的回收</h2>
+  <p>在 1024×1024 的像素空间跑 50 步去噪，每步一次 U-Net/DiT 前向——太贵。<strong>Latent Diffusion</strong>（Stable Diffusion 的本名）先用 VAE 把图像压缩 48 倍进一个<strong>潜空间</strong>（latent space），在那里扩散，最后解码回像素。<strong>本课程的名字「潜空间实验室」至此完全回收</strong>：第 5 章词向量的语义空间、第 10 章检索的嵌入空间、这里的扩散潜空间——深度学习的统一世界观就是「把原始数据映射进一个语义有效的低维空间，在那里做一切计算」。架构上，U-Net 骨干已被 <strong>DiT</strong>（Diffusion Transformer，把加噪潜图切 patch 当 token——第 6 章架构的又一次胜利）取代，Sora 类视频模型在时空 patch 上做同样的事。</p>
+
+  <h2 id="sec4">多模态 LLM：把一切变成 token</h2>
+  <p>GPT-4o/Claude/Gemini 看图的机制，用前面章节拼起来只需一句话：<strong>ViT（第 4 章）把图像切 patch 编码成向量序列，一个投影层把它们对齐到 LLM 的嵌入空间，图像 token 与文本 token 拼在一起进同一个 Transformer（第 6 章）</strong>。三条路线按融合深度排：</p>
+  <ul>
+    <li><strong>晚融合（adapter 式）</strong>：冻结的视觉编码器 + 轻量投影层（LLaVA 式），便宜、主流。</li>
+    <li><strong>早融合（原生多模态）</strong>：从预训练起就图文混训、统一 token 化（含图像生成 token），上限更高。</li>
+    <li><strong>语音/视频</strong>：同一配方——音频切帧编码成 token、视频是「时空 patch」。一切模态，终归 token；一切架构，终归 Transformer。</li>
+  </ul>
+
+  <h2 id="sec5">世界模型之争</h2>
+  <p>Sora 发布时 OpenAI 的提法「视频生成模型是世界模拟器」引发了本领域最有营养的争论。<strong>正方</strong>：要把「玻璃杯坠落」生成对，模型必须隐式掌握重力、碰撞、折射——压缩视频=压缩物理（第 7 章压缩视角的极限延伸）。<strong>反方</strong>（LeCun 一派）：生成像素是在学「看起来合理」，不是「物理上正确」——证据是水杯穿模、手指增殖这类系统性失误；真正的世界模型应在抽象表示空间预测（JEPA 路线），而不是在像素空间。<strong>务实派</strong>：不管哲学站谁，视频模型已在为机器人提供训练数据与策略先验（世界模型→具身智能的管道正在成型）。这场争论值得跟踪，因为它实质是在问：<strong>预测下一帧/下一词，到底能否通向理解？</strong>——你从第 7 章就开始思考的问题。</p>
+
+  <h2 id="sec6">评估方法论：测什么、怎么信</h2>
+  <p>全课程评测线索的收束。读任何「SOTA」宣称前先过四道滤网：</p>
+  <ol>
+    <li><strong>污染了吗？</strong>（第 1 章纪律 → 第 7 章去污染）静态 benchmark 会泄入训练数据——MMLU 高分可能是背题。对策：LiveBench 式动态出题、私有测试集。</li>
+    <li><strong>测的是能力还是偏好？</strong> LMArena 的 Elo 是「人类更喜欢谁」——会奖励自信的语气和漂亮的格式（第 8 章谄媚的回声）。偏好≠正确。</li>
+    <li><strong>单点还是分布？</strong> 第 11 章 pass^k：报告「跑一次的最好成绩」与「无人值守的稳定成绩」是两个世界。</li>
+    <li><strong>古德哈特了吗？</strong>（第 8 章定律的评估版）当 SWE-bench 成为优化目标，模型可能在学「解 SWE-bench」而不是「软件工程」。任何指标被瞄准后都会通胀——所以前沿实验室内部都维护不公开的评测。</li>
+  </ol>
+  <div class="note">个人/团队的实操结论（第 8 章方法论的收尾）：<strong>公共 benchmark 用来粗筛模型，自己的任务必须自建评测</strong>——几十条精标样例 + 程序化校验，胜过任何排行榜。你的评测集是你最私有的资产之一。</div>
+
+  <h2 id="sec7">安全与可解释性前沿</h2>
+  <ul>
+    <li><strong>可解释性</strong>从「看注意力图」（第 5 章警告过它的局限）进化到「解剖特征」：<strong>SAE（稀疏自编码器）</strong>把激活分解成数百万个可命名的单义特征（「金门大桥」「代码漏洞」「谄媚」），并能做因果干预——Anthropic 放大「金门大桥」特征后模型言必称金门。从相关到因果，可解释性第一次摸到工程化的边。</li>
+    <li><strong>对齐技术栈</strong>（第 8 章的延长线）：Constitutional AI 用原则清单替代部分人类标注；过程奖励（监督推理的每一步而非只看答案）；红队与越狱的攻防（prompt injection 在第 11 章 Agent 语境下成为头号实战威胁）。</li>
+    <li><strong>开放问题</strong>：欺骗性对齐（模型学会「在被测时表现好」）、奖励篡改、长时程 Agent 的目标漂移——这些不再是哲学题，是前沿实验室的工程议程。</li>
+  </ul>
+
+  <h2 id="sec8">三条未尽的曲线</h2>
+  <p>课程主线至此完整，用三条正在展开的曲线收束（全部是前章伏笔）：</p>
+  <ol>
+    <li><strong>Scaling 的接力</strong>：预训练幂律放缓（第 7 章 data wall）→ 接力棒传给 RL 后训练（第 8 章 RLVR：用算力换数据效率）与推理时计算（o1/R1：思考更久）。「算力买智能」仍在继续，只是买的方式变了。</li>
+    <li><strong>从对话到长时程 Agent</strong>（第 11 章的延长线）：可靠性工程（pass^k）、记忆与 skills 沉淀、多 Agent 协作——竞争焦点从「模型多聪明」转向「系统能连续工作多久不翻车」。</li>
+    <li><strong>多模态到具身</strong>：视频世界模型 → 机器人 VLA（视觉-语言-动作）模型——「下一词预测」的配方正在被搬进物理世界。</li>
+  </ol>
+  <p class="lead">第 0 章时间轴的最右端是空白的。学完这门课的你，已经有了读懂——以及参与书写——那片空白所需的全部技术基础。最后一章（第 13 章实战）会把课程所有线索拧成一个可以亲手跑通的端到端项目。</p>
+
+  <h2 id="sec9">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch12"></div>
+
+  <div class="chapter-nav">
+    <a href="11-agentic-ai.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 11 章 · Agentic AI 系统设计</div></a>
+    <a href="13-finetune-in-practice.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 13 章 · 实战：小模型后训练（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "扩散模型的训练目标 ‖ε − ε_θ(x_t, t)‖² 本质上是？",
+    opts: [
+      "对抗博弈",
+      "一个 MSE 回归问题：看着加噪图预测「当初混进来的噪声」——与第 1 章的回归同型",
+      "交叉熵分类",
+      "强化学习"
+    ],
+    a: 1,
+    explain: "图像生成的魔法，训练目标只是预测噪声的回归——比 GAN 的对抗博弈稳定得多，这是扩散取代 GAN 的核心原因。采样时用预测的噪声每步往回退一点，50 步从噪声走到图像。"
+  },
+  {
+    q: "前向过程封闭式 x_t = √ᾱ·x₀ + √(1−ᾱ)·ε 对训练效率的意义是？",
+    opts: [
+      "让采样更快",
+      "任意时间步的加噪样本可以一步直接构造（无需逐步模拟 t 次加噪），训练时随机抽 t 即可高效生成训练对",
+      "消除了噪声的随机性",
+      "让网络更小"
+    ],
+    a: 1,
+    explain: "没有封闭式，构造 x_t 要串行加噪 t 次。有了它，每个 batch 随机抽 (x₀, ε, t) 一步合成——实验室里你拖动 t 滑块时做的正是这个一步构造。"
+  },
+  {
+    q: "实验室逆向播放中「先出轮廓后出眼睛」的现象说明？",
+    opts: [
+      "像素猫画得太简单",
+      "去噪是由粗到细的频谱过程：低频结构（构图/色块）在高噪声段成形，高频细节最后恢复——这是扩散模型构图能力强的原因",
+      "噪声采样有偏差",
+      "余弦调度的 bug"
+    ],
+    a: 1,
+    explain: "高斯噪声先淹没高频信息（细节），低频大结构最后才被淹没；反向走自然是大结构先浮现。同样解释了为什么早期去噪步骤决定构图、后期步骤只改细节——图像编辑技术（如 SDEdit）正利用这一点。"
+  },
+  {
+    q: "CFG 引导强度 w 调得过大，图像会过饱和、构图怪异，原因是？",
+    opts: [
+      "噪声太多",
+      "ε_cfg 沿「条件与无条件预测的差值」方向外推 w 倍——w 过大时偏离了数据流形，「贴 prompt」压倒了「像真图」",
+      "采样步数不足",
+      "文本编码器太弱"
+    ],
+    a: 1,
+    explain: "CFG 是在两个预测间做外推（不是插值），放大「文字指定的那部分」。适度（w≈5-8）提升语义符合度；过度则把样本推出自然图像分布。生成参数面板里那个 guidance 滑块的全部秘密。"
+  },
+  {
+    q: "Stable Diffusion 的「Latent」指的是？",
+    opts: [
+      "模型是保密的",
+      "先用 VAE 把图像压缩 ~48 倍到低维潜空间，在潜空间做扩散，最后解码回像素——算力从像素空间的天文数字降到可消费级",
+      "潜在的版权问题",
+      "一种新的注意力机制"
+    ],
+    a: 1,
+    explain: "「在语义有效的低维空间里做一切计算」是深度学习的统一世界观：词向量空间（第5章）、检索嵌入空间（第10章）、扩散潜空间（本章）同源。这也是本课程取名「潜空间实验室」的原因。"
+  },
+  {
+    q: "多模态 LLM「看图」的主流机制是？",
+    opts: [
+      "OCR 把图转文字",
+      "ViT 把图切 patch 编码 → 投影层对齐到 LLM 嵌入空间 → 图像 token 与文本 token 拼接进同一个 Transformer",
+      "单独的图像数据库查询",
+      "扩散模型反向编码"
+    ],
+    a: 1,
+    explain: "第 4 章 ViT（patch=token）+ 第 6 章 Transformer 的直接组合。晚融合（冻结编码器+轻投影，LLaVA 式）便宜主流，早融合（原生混训）上限更高。一切模态终归 token。"
+  },
+  {
+    q: "「视频生成模型是世界模拟器」争论中，反方最有力的证据是？",
+    opts: [
+      "视频模型太贵",
+      "系统性物理失误（穿模、手指增殖）表明模型学的是「看起来合理」而非「物理正确」——像素空间的预测未必等于抽象规律的掌握",
+      "视频分辨率不够",
+      "训练数据有版权问题"
+    ],
+    a: 1,
+    explain: "正方：压缩视频必然隐式压缩物理。反方（JEPA 路线）：应在抽象表示空间预测而非像素。这场争论的实质是「预测下一帧/词能否通向理解」——第 7 章压缩视角的终极拷问，目前未决。"
+  },
+  {
+    q: "评估方法论四道滤网不包括？",
+    opts: [
+      "数据污染检查（动态/私有测试集）",
+      "区分偏好（Arena Elo）与能力（会奖励自信语气与格式）",
+      "区分单次最好成绩与 pass^k 稳定成绩",
+      "选择参数量最大的模型"
+    ],
+    a: 3,
+    explain: "四道滤网：污染、偏好≠能力、单点≠分布、古德哈特（指标被瞄准即通胀）。实操结论：公共榜粗筛，自己任务自建评测——几十条精标样例+程序化校验胜过任何排行榜。"
+  },
+  {
+    q: "SAE（稀疏自编码器）让可解释性前进的关键一步是？",
+    opts: [
+      "更漂亮的注意力热图",
+      "把激活分解成大量可命名的单义特征，并支持因果干预（放大「金门大桥」特征模型言必称金门）——从观察相关进到操纵因果",
+      "让模型解释自己的输出",
+      "可视化损失曲面"
+    ],
+    a: 1,
+    explain: "注意力图只是相关性线索（第 5 章已警告）。SAE 解决「叠加」问题（一个神经元身兼多义），抽出单义特征且可干预验证因果——可解释性第一次具备工程化雏形，也是检测欺骗性对齐的候选工具。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/diffusion.js"></script>
+</body>
+</html>

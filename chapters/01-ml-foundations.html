@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 章 · 机器学习入门与核心概念 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 01 / ml-foundations · 预计学习时间 90-120 分钟</p>
+  <h1>机器学习入门<br>与<em>核心概念</em></h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/01-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">什么是机器学习：换一种方式写程序</a></li>
+      <li><a href="#sec2">三大学习范式</a></li>
+      <li><a href="#sec3">机器学习的语言：数据、模型、损失</a></li>
+      <li><a href="#sec4">线性回归：第一个完整推导</a></li>
+      <li><a href="#sec5">解析解：正规方程</a></li>
+      <li><a href="#sec6">梯度下降：整个深度学习的引擎</a></li>
+      <li><a href="#sec7">交互实验室：亲手训练一个模型</a></li>
+      <li><a href="#sec8">泛化：机器学习真正的难题</a></li>
+      <li><a href="#sec9">偏差-方差分解</a></li>
+      <li><a href="#sec10">代码实战：NumPy 从零实现</a></li>
+      <li><a href="#sec11">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">什么是机器学习：换一种方式写程序</h2>
+
+  <p>传统编程是这样的：人类理解问题，把解法写成规则，计算机执行规则。</p>
+  <pre><code>规则 + 数据  ──▶  计算机  ──▶  答案</code></pre>
+  <p>但有一类问题，<strong>人类自己也说不清规则</strong>。你能认出一张照片里有猫，但你写不出「猫的 if-else 判定规则」——耳朵尖？折耳猫呢？有毛？无毛猫呢？规则爆炸了。机器学习把流程反过来：</p>
+  <pre><code>数据 + 答案  ──▶  计算机  ──▶  规则（模型）</code></pre>
+  <p>我们不告诉计算机「怎么做」，而是给它大量「输入 → 正确输出」的例子，让它<strong>自己找出从输入映射到输出的函数</strong>。这就是机器学习的本质：<strong>从数据中自动寻找函数</strong>。</p>
+
+  <p>更严格的定义来自 Tom Mitchell（1997）：</p>
+  <div class="note">如果一个程序在任务 <strong>T</strong> 上的性能（用指标 <strong>P</strong> 衡量）随着经验 <strong>E</strong> 的增加而提升，就说它在「学习」。<br>例：垃圾邮件过滤器 —— T = 分类邮件，P = 分类准确率，E = 用户标记过的邮件。用户标得越多，过滤越准 → 它在学习。</div>
+
+  <details class="think">
+    <summary>为什么「找函数」这个说法是字面意义上准确的？</summary>
+    <div class="answer">因为一切 ML 模型最终都是一个数学函数 $f$：图像分类是 $f: \mathbb{R}^{224\times224\times3} \to \{1..1000\}$（像素到类别）；ChatGPT 是 $f: \text{前文 token 序列} \to \text{下一个 token 的概率分布}$。「训练」就是在一个巨大的函数空间里，用数据当线索，搜出那个最好的 $f$。后面所有章节——从线性回归到 GPT——都只是「函数长什么样」和「怎么搜」这两件事的不断升级。</div>
+  </details>
+
+  <h2 id="sec2">三大学习范式</h2>
+
+  <h3>监督学习（Supervised Learning）</h3>
+  <p>数据集是成对的 $(x, y)$：输入 $x$ 配有人类标注的正确答案 $y$（标签）。模型学习映射 $f(x) \approx y$。按 $y$ 的类型分两类：</p>
+  <ul>
+    <li><strong>回归（Regression）</strong>：$y$ 是连续值。预测房价、气温、股价。</li>
+    <li><strong>分类（Classification）</strong>：$y$ 是离散类别。垃圾邮件/正常邮件、猫/狗、良性/恶性。</li>
+  </ul>
+
+  <h3>无监督学习（Unsupervised Learning）</h3>
+  <p>只有 $x$，没有标签。模型自己发现数据内部的结构：</p>
+  <ul>
+    <li><strong>聚类</strong>：把相似样本分组（用户分群、新闻聚类）。代表算法：K-Means。</li>
+    <li><strong>降维</strong>：把高维数据压到低维同时保留信息（PCA、t-SNE、自编码器）。</li>
+    <li><strong>密度估计 / 生成</strong>：学习数据的分布 $p(x)$，然后可以采样生成新数据——扩散模型（Stable Diffusion）的根基。</li>
+  </ul>
+
+  <h3>强化学习（Reinforcement Learning）</h3>
+  <p>没有现成的标签，但有<strong>奖励信号</strong>。智能体（agent）在环境中行动，环境反馈奖励，目标是学会最大化长期累积奖励的策略。AlphaGo、机器人控制、以及——划重点——<strong>训练 ChatGPT 的 RLHF 和训练推理模型（OpenAI o 系列、DeepSeek-R1）的核心技术</strong>，第 8 章详讲。</p>
+
+  <table>
+    <tr><th>范式</th><th>数据形态</th><th>学到什么</th><th>典型例子</th></tr>
+    <tr><td>监督学习</td><td>$(x, y)$ 成对</td><td>映射 $f(x)\to y$</td><td>图像分类、房价预测</td></tr>
+    <tr><td>无监督学习</td><td>只有 $x$</td><td>数据的结构/分布</td><td>聚类、PCA、生成模型</td></tr>
+    <tr><td>强化学习</td><td>状态、动作、奖励</td><td>最优策略 $\pi(a|s)$</td><td>AlphaGo、RLHF</td></tr>
+  </table>
+
+  <div class="insight">大语言模型把三者全用上了：<strong>预训练</strong>是自监督学习（用「预测下一个词」从无标签文本里自造监督信号，介于监督与无监督之间）；<strong>SFT 微调</strong>是监督学习；<strong>RLHF/RLVR 对齐</strong>是强化学习。学完本课程你会完整走过这条链路。</div>
+
+  <h2 id="sec3">机器学习的语言：数据、模型、损失</h2>
+
+  <p>先统一术语，后面 11 章都用它们：</p>
+  <ul>
+    <li><strong>样本（sample）</strong>：一条数据，记作 $x^{(i)}$。上标 $(i)$ 表示第 $i$ 条。</li>
+    <li><strong>特征（feature）</strong>：描述样本的数值。一栋房子 = [面积, 房龄, 离地铁距离] 就是 3 个特征，$x \in \mathbb{R}^3$，维度 $d=3$。</li>
+    <li><strong>标签（label）</strong>：要预测的目标 $y^{(i)}$。</li>
+    <li><strong>数据集</strong>：$\mathcal{D} = \{(x^{(1)}, y^{(1)}), \dots, (x^{(n)}, y^{(n)})\}$，共 $n$ 个样本。</li>
+    <li><strong>模型/假设（hypothesis）</strong>：一个带参数的函数 $f_\theta(x)$。$\theta$ 是参数——线性回归里是几个数，GPT-4 里是上万亿个数，<strong>但概念完全一样</strong>。</li>
+    <li><strong>假设空间（hypothesis space）</strong>：$\theta$ 取遍所有值时能得到的全部函数的集合。选模型 = 选假设空间；训练 = 在空间里搜最优的 $\theta$。</li>
+    <li><strong>损失函数（loss function）</strong>：$L(\theta)$，量化「模型预测有多差」的函数。<strong>训练 = 调 $\theta$ 让 $L$ 最小</strong>。</li>
+  </ul>
+
+  <div class="note">把这句话刻进脑子里，它是全部现代 AI 的骨架：<strong>机器学习 = 模型（参数化函数）+ 损失（差多少）+ 优化（怎么调参让损失变小）</strong>。GPT-4 与线性回归的区别只是这三件套各自的复杂度。</div>
+
+  <p>开始推导前，先看一个把「学习的直觉」讲得最好的视频。它名义上讲神经网络，但「网络在学什么、参数是什么」的画面会给你接下来所有数学一个直觉锚点：</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01</span>
+    <div class="video-frame" data-yt="aircAruvnKk"></div>
+    <div class="video-meta">
+      <div class="v-title">But what is a neural network?（神经网络到底是什么？）</div>
+      <div class="v-author">3Blue1Brown · 深度学习系列 第1集 <span class="v-duration">18:40</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 带着这 3 个问题看</summary>
+      <ul>
+        <li><span class="ts">02:42</span> 神经元就是「装着一个数的容器」——对应我们刚说的：模型只是函数。</li>
+        <li><span class="ts">05:30</span> 权重和偏置（weights & biases）——这就是参数 $\theta$ 的真身。注意听它说这个网络有 13002 个参数：「学习」就是为这 13002 个旋钮找到正确位置。</li>
+        <li><span class="ts">12:30</span> 为什么要分层？特征的层层抽象。第 3、4 章会反复回到这个画面。</li>
+        <li>建议开启字幕（设置 → 字幕 → 自动翻译 → 中文）。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec4">线性回归：第一个完整推导</h2>
+
+  <p>现在用最简单的模型把「三件套」完整走一遍。<strong>别因为它简单就跳过</strong>——梯度下降、损失面、学习率这些概念在这里看得最清楚，到了第 6 章的 Transformer，数学骨架还是这一套。</p>
+
+  <h3>模型</h3>
+  <p>假设输出和输入是线性关系。单特征时：</p>
+  $$\hat{y} = f_\theta(x) = wx + b$$
+  <p>$w$（权重/斜率）和 $b$（偏置/截距）就是参数，$\theta = (w, b)$。帽子 $\hat{y}$ 表示「预测值」，区别于真实值 $y$。多特征时写成向量内积 $\hat{y} = \mathbf{w}^\top \mathbf{x} + b$。</p>
+
+  <h3>损失：均方误差（MSE）</h3>
+  <p>对每个样本，误差是 $\hat{y}^{(i)} - y^{(i)}$。把所有样本的误差平方后取平均：</p>
+  $$L(w, b) = \frac{1}{n} \sum_{i=1}^{n} \left( wx^{(i)} + b - y^{(i)} \right)^2$$
+
+  <details class="think">
+    <summary>为什么是平方，而不是绝对值或四次方？</summary>
+    <div class="answer">三个理由，越往后越深刻：<br>① <strong>可导性</strong>：$|e|$ 在 0 处不可导，平方处处光滑可导，方便求梯度。<br>② <strong>惩罚结构</strong>：平方对大误差的惩罚是二次增长的——错 2 倍，罚 4 倍。四次方惩罚太猛，会被离群点完全绑架（你可以在下面的 Playground 里加两个离群点亲眼看看平方损失已经多怕离群点了）。<br>③ <strong>概率解释（最深刻）</strong>：如果假设噪声服从高斯分布 $y = wx + b + \varepsilon,\ \varepsilon \sim \mathcal{N}(0, \sigma^2)$，对参数做<strong>最大似然估计</strong>，写出对数似然取负，剩下的恰好就是 MSE。也就是说「最小化 MSE = 假设高斯噪声下的最大似然」。同样的套路（假设分布→最大似然→损失函数）在第 2 章会推出交叉熵，在第 7 章会推出 LLM 的预训练目标。损失函数从来不是拍脑袋选的。</div>
+  </details>
+
+  <h2 id="sec5">解析解：正规方程</h2>
+
+  <p>$L(w,b)$ 是参数的二次函数——一个碗形曲面，存在唯一最低点。微积分告诉我们：最低点处偏导数为零。直接求：</p>
+  $$\frac{\partial L}{\partial w} = \frac{2}{n}\sum_{i=1}^n \left(wx^{(i)} + b - y^{(i)}\right)x^{(i)} = 0$$
+  $$\frac{\partial L}{\partial b} = \frac{2}{n}\sum_{i=1}^n \left(wx^{(i)} + b - y^{(i)}\right) = 0$$
+  <p>两个方程两个未知数，解出（推导：由第二式得 $b = \bar{y} - w\bar{x}$，代入第一式整理）：</p>
+  $$w^* = \frac{\sum_i (x^{(i)} - \bar{x})(y^{(i)} - \bar{y})}{\sum_i (x^{(i)} - \bar{x})^2} = \frac{\text{Cov}(x, y)}{\text{Var}(x)}, \qquad b^* = \bar{y} - w^*\bar{x}$$
+  <p>多特征情形用矩阵写法更优雅。把所有样本堆成矩阵 $X \in \mathbb{R}^{n \times d}$（每行一个样本，并入一列全 1 来吸收 $b$），标签堆成 $\mathbf{y} \in \mathbb{R}^n$，则 $L(\mathbf{w}) = \frac{1}{n}\|X\mathbf{w} - \mathbf{y}\|^2$。对 $\mathbf{w}$ 求梯度并令其为零：</p>
+  $$\nabla_\mathbf{w} L = \frac{2}{n} X^\top (X\mathbf{w} - \mathbf{y}) = 0 \;\;\Longrightarrow\;\; \boxed{\mathbf{w}^* = (X^\top X)^{-1} X^\top \mathbf{y}}$$
+  <p>这就是著名的<strong>正规方程（Normal Equation）</strong>。</p>
+
+  <div class="warn">既然有公式直接算，为什么还需要后面的梯度下降？两个致命问题：① 求逆 $(X^\top X)^{-1}$ 的复杂度是 $O(d^3)$——GPT 级别 $d$ 上万亿，宇宙毁灭前算不完；② 解析解<strong>只在线性模型 + MSE 这种特例下存在</strong>，神经网络的损失面坑坑洼洼，根本没有闭式解。所以现代 AI 的真正引擎是下一节的迭代法。</div>
+
+  <h2 id="sec6">梯度下降：整个深度学习的引擎</h2>
+
+  <p>换一种思路：不直接解方程，而是<strong>从随机位置出发，一小步一小步走下坡，走到坑底</strong>。</p>
+  <p>梯度 $\nabla_\theta L$ 是一个向量，指向损失<strong>上升最快</strong>的方向。所以反着走：</p>
+  $$\theta_{t+1} = \theta_t - \eta \, \nabla_\theta L(\theta_t)$$
+  <p>$\eta$ 是<strong>学习率（learning rate）</strong>——每步迈多大。对我们的线性回归，把上一节算好的偏导拿来用，每一步更新就是：</p>
+  $$w \leftarrow w - \eta \cdot \frac{2}{n}\sum_i (\hat{y}^{(i)} - y^{(i)})\, x^{(i)}, \qquad b \leftarrow b - \eta \cdot \frac{2}{n}\sum_i (\hat{y}^{(i)} - y^{(i)})$$
+
+  <div class="insight">注意梯度公式的形状：<strong>误差 × 输入</strong>。直觉：误差越大、该特征数值越大，这个参数要背的锅越多，调整越狠。这个「误差×输入」的形状会在第 3 章反向传播推导里再次出现——反向传播本质上就是用链式法则把「误差该怎么分锅」逐层传回去。</div>
+
+  <h3>三种喂数据的方式</h3>
+  <table>
+    <tr><th>变体</th><th>每步用多少数据</th><th>特点</th></tr>
+    <tr><td>批量梯度下降 BGD</td><td>全部 $n$ 个</td><td>梯度准、方向稳，但每步贵；数据大时不可行</td></tr>
+    <tr><td>随机梯度下降 SGD</td><td>1 个</td><td>每步极快但方向抖动大；噪声反而帮助跳出局部坑</td></tr>
+    <tr><td>小批量 Mini-batch</td><td>$B$ 个（如 32~512）</td><td><strong>实践标准</strong>。GPU 并行友好，噪声适中。LLM 训练的 batch 可达数百万 token</td></tr>
+  </table>
+
+  <h3>学习率：最重要的超参数</h3>
+  <ul>
+    <li>$\eta$ <strong>太小</strong>：收敛极慢，浪费算力。</li>
+    <li>$\eta$ <strong>太大</strong>：每步跨过坑底跳到对面更高处，损失不降反升，<strong>发散</strong>。</li>
+    <li>对二次损失可以证明：收敛要求 $\eta < 2/\lambda_{\max}$（$\lambda_{\max}$ 是 Hessian 最大特征值）。实践中没人算这个——大家用学习率调度（warmup + 余弦衰减，第 7 章 LLM 训练细节）和自适应优化器（Adam，第 3 章推导）。</li>
+  </ul>
+  <p><strong>不要只看文字——去下面的实验室把学习率滑块拉到最右边，亲眼看一次发散。</strong>这个画面比任何公式都难忘。</p>
+
+  <p>先看两个视频巩固。第一个用「下山」把梯度下降讲透；第二个是 StatQuest，把每一步算术掰开揉碎，适合想跟着手算一遍的你：</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 02</span>
+    <div class="video-frame" data-yt="IHZwWFHWa-w"></div>
+    <div class="video-meta">
+      <div class="v-title">Gradient descent, how neural networks learn（梯度下降：神经网络如何学习）</div>
+      <div class="v-author">3Blue1Brown · 深度学习系列 第2集 <span class="v-duration">21:01</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 带着这 3 个问题看</summary>
+      <ul>
+        <li><span class="ts">04:45</span> 损失面（cost surface）的可视化——我们 Playground 里损失曲线的高维版本。</li>
+        <li><span class="ts">06:10</span> 「负梯度方向 = 下降最快的方向」的几何直觉，对应公式 $\theta \leftarrow \theta - \eta\nabla L$。</li>
+        <li><span class="ts">09:30</span> 13002 维空间里的下坡——理解「训练 GPT」与「拟合直线」在数学上是同一件事。</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 03</span>
+    <div class="video-frame" data-yt="sDv4f4s2SB8"></div>
+    <div class="video-meta">
+      <div class="v-title">Gradient Descent, Step-by-Step（梯度下降，一步一步算给你看）</div>
+      <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">23:54</span></div>
+    </div>
+    <details class="video-guide">
+      <summary>观看指南 · 选看，适合想手算一遍的同学</summary>
+      <ul>
+        <li><span class="ts">05:00</span> 用真实数字算截距的梯度——和我们 §6 的公式逐项对应。</li>
+        <li><span class="ts">12:20</span> 同时更新两个参数（斜率+截距）——注意必须「同时」更新，不能先更一个再用新值算另一个。</li>
+        <li><span class="ts">18:00</span> 步长（学习率）与收敛判据。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec7">交互实验室：亲手训练一个模型</h2>
+
+  <div class="playground bbox">
+    <h4>linear-regression.train</h4>
+    <p class="pg-hint">点击画布添加数据点（或选预设数据集）→ 点「开始训练」看蓝色直线被梯度下降一步步拉到位。红色竖线 = 每个点的残差（误差），黄色曲线 = 损失随迭代的下降轨迹。<strong>必做实验：①把学习率拉到最大看发散；②加两个离群点看 MSE 被绑架；③切到 SGD 看抖动。</strong></p>
+    <canvas id="pg-regression"></canvas>
+    <canvas id="pg-loss" data-h="110" style="margin-top:10px; cursor:default"></canvas>
+    <div class="pg-controls">
+      <button id="pg-run">▶ 开始训练</button>
+      <button id="pg-step" class="secondary">单步 +1</button>
+      <button id="pg-reset" class="secondary">重置参数</button>
+      <button id="pg-clear" class="secondary">清空数据</button>
+      <label>学习率 η <input type="range" id="pg-lr" min="-3" max="0.5" step="0.05" value="-0.3"> <span id="pg-lr-val">0.501</span></label>
+      <label>模式 <select id="pg-mode"><option value="batch">Batch GD</option><option value="sgd">SGD</option></select></label>
+      <label>预设 <select id="pg-preset"><option value="">选择…</option><option value="linear">线性+噪声</option><option value="outlier">含离群点</option></select></label>
+    </div>
+    <div class="pg-readout">
+      <span>w = <b id="pg-w">0</b></span>
+      <span>b = <b id="pg-b">0</b></span>
+      <span>step = <b id="pg-epoch">0</b></span>
+      <span>MSE = <b id="pg-mse">0</b></span>
+    </div>
+  </div>
+
+  <details class="think">
+    <summary>在 SGD 模式下损失曲线为什么到了低位还一直抖、不再继续下降？</summary>
+    <div class="answer">SGD 每步只看一个随机样本，梯度是真实梯度的<strong>无偏但有噪声的估计</strong>。接近最优点后，真实梯度趋近 0，但单样本梯度的噪声还在，所以参数在最优点附近随机游走，损失在一个「噪声地板」上振荡。解决办法是<strong>学习率衰减</strong>：噪声幅度正比于 $\eta$，逐步调小 $\eta$ 就能收敛得更深。这正是 LLM 训练用余弦衰减调度的原因之一。</div>
+  </details>
+
+  <h2 id="sec8">泛化：机器学习真正的难题</h2>
+
+  <p>到目前为止我们只让损失在<strong>训练数据</strong>上变小。但训练的真正目的，是模型在<strong>没见过的数据</strong>上表现好——这叫<strong>泛化（generalization）</strong>。这是 ML 与单纯的优化的本质区别。</p>
+  <ul>
+    <li><strong>欠拟合（underfitting）</strong>：模型太简单，连训练数据都拟合不好。用直线拟合抛物线数据。</li>
+    <li><strong>过拟合（overfitting）</strong>：模型太复杂，把训练数据里的<strong>噪声</strong>也背下来了。训练误差接近 0，新数据上一塌糊涂。用 20 次多项式穿过每一个点。</li>
+  </ul>
+
+  <div class="warn">过拟合的本质不是「模型大」，而是「模型从有限数据里记住了不可重复的偶然规律」。判断标准永远是：<strong>训练误差和验证误差的差距</strong>。差距大 = 过拟合。现代 LLM 参数巨大却不严重过拟合，因为数据更巨大（万亿 token 级），而且只训练一个 epoch 左右——第 7 章细讲这个微妙平衡（以及"grokking"等反直觉现象）。</div>
+
+  <h3>数据划分的纪律</h3>
+  <table>
+    <tr><th>集合</th><th>用途</th><th>典型占比</th></tr>
+    <tr><td>训练集 train</td><td>更新参数 $\theta$</td><td>~80%</td></tr>
+    <tr><td>验证集 validation</td><td>调超参数（学习率、模型大小）、早停</td><td>~10%</td></tr>
+    <tr><td>测试集 test</td><td><strong>只在最后用一次</strong>，报告最终性能</td><td>~10%</td></tr>
+  </table>
+  <p>为什么验证和测试要分开？因为你会根据验证集表现反复调超参——调多了，超参就「偷偷拟合」了验证集，验证分数虚高。测试集是从未参与任何决策的"裁判"。数据少时用 <strong>K 折交叉验证</strong>：分 K 份，轮流留一份验证，取平均。LLM 时代这个纪律同样存在，变成了「评测集污染（benchmark contamination）」问题——评测题混进预训练数据，分数就不可信了。</p>
+
+  <h2 id="sec9">偏差-方差分解</h2>
+  <p>欠拟合/过拟合可以写成精确的数学。设真实关系 $y = g(x) + \varepsilon$，噪声 $\varepsilon$ 均值 0 方差 $\sigma^2$。在固定点 $x$ 处，对「换不同训练集训练出的模型 $\hat{f}$」求期望，期望平方误差可以严格分解为三项（推导：加减 $\mathbb{E}[\hat{f}(x)]$ 后展开平方，交叉项期望为零）：</p>
+  $$\mathbb{E}\big[(y - \hat{f}(x))^2\big] = \underbrace{\big(g(x) - \mathbb{E}[\hat{f}(x)]\big)^2}_{\text{偏差}^2} + \underbrace{\mathbb{E}\big[(\hat{f}(x) - \mathbb{E}[\hat{f}(x)])^2\big]}_{\text{方差}} + \underbrace{\sigma^2}_{\text{不可约误差}}$$
+  <ul>
+    <li><strong>偏差（bias）</strong>：模型平均而言离真相多远——模型太简单导致的系统性误差。欠拟合 = 高偏差。</li>
+    <li><strong>方差（variance）</strong>：换一批训练数据，模型会变多少——对数据偶然性的敏感度。过拟合 = 高方差。</li>
+    <li><strong>不可约误差</strong>：数据本身的噪声，神仙模型也消不掉。</li>
+  </ul>
+  <div class="insight">经典理论说偏差和方差此消彼长（U 形测试误差曲线）。但 2019 年的「<strong>双下降（double descent）</strong>」研究发现：模型大到能完美插值训练数据之后，继续加大，测试误差竟然<strong>再次下降</strong>。这是「为什么 LLM 越大越好」的理论背景之一，也是经典统计学习理论与深度学习实践最著名的裂缝。记住这个伏笔。</div>
+
+  <h2 id="sec10">代码实战：NumPy 从零实现</h2>
+  <p>把本章全部数学翻译成 30 行代码。逐行读，每一行都能对应到前面的公式：</p>
+
+  <span class="code-label">python · linear_regression_from_scratch.py</span>
+  <pre><code># 从零实现线性回归：正规方程 vs 梯度下降
+import numpy as np
+
+rng = np.random.default_rng(42)
+
+# ---- 造数据：y = 2.5x + 1.0 + 高斯噪声 ----
+n = 200
+x = rng.uniform(0, 10, size=n)
+y = 2.5 * x + 1.0 + rng.normal(0, 1.5, size=n)
+
+# ---- 方法一：正规方程  w* = (XᵀX)⁻¹Xᵀy ----
+X = np.column_stack([x, np.ones(n)])        # 拼一列 1 吸收偏置 b
+w_closed = np.linalg.solve(X.T @ X, X.T @ y) # 比显式求逆更稳定
+print(f"解析解   w={w_closed[0]:.4f}, b={w_closed[1]:.4f}")
+
+# ---- 方法二：批量梯度下降 ----
+w, b = 0.0, 0.0          # 随机起点（这里取 0）
+eta = 0.01               # 学习率
+for step in range(2000):
+    y_hat = w * x + b                 # 前向：预测
+    err = y_hat - y                   # 误差向量
+    grad_w = 2 * np.mean(err * x)     # ∂L/∂w = (2/n)Σ err·x  「误差×输入」
+    grad_b = 2 * np.mean(err)         # ∂L/∂b = (2/n)Σ err
+    w -= eta * grad_w                 # 沿负梯度走一步
+    b -= eta * grad_b
+    if step % 500 == 0:
+        print(f"step {step:4d}  MSE={np.mean(err**2):.4f}  w={w:.3f} b={b:.3f}")
+
+print(f"梯度下降 w={w:.4f}, b={b:.4f}   # 与解析解一致 ✓")</code></pre>
+
+  <p>生产环境一行搞定（但现在你知道这一行背后发生了什么）：</p>
+  <span class="code-label">python · sklearn 版本</span>
+  <pre><code>from sklearn.linear_model import LinearRegression
+model = LinearRegression().fit(x.reshape(-1, 1), y)
+print(model.coef_[0], model.intercept_)   # ≈ 2.5, 1.0</code></pre>
+
+  <details class="think">
+    <summary>代码里为什么用 <code>np.linalg.solve</code> 而不是 <code>np.linalg.inv</code> 再乘？</summary>
+    <div class="answer">数值稳定性。<code>inv</code> 显式求逆再相乘，误差会被条件数放大两次；<code>solve</code> 用 LU 分解直接解线性方程组，更快也更稳。当特征高度相关（多重共线性）时 $X^\top X$ 接近奇异，这个差别会变成天壤之别。工程细节也是技术实力的一部分。</div>
+  </details>
+
+  <p>最后，看一眼这一切通向哪里。Karpathy（前 OpenAI 创始成员、前特斯拉 AI 总监）这个演讲是「从本章到 LLM」最好的桥梁——你会发现他讲的「训练就是压缩」「下一词预测」，骨架正是你刚学完的 模型+损失+优化：</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 04 · 展望</span>
+    <div class="video-frame" data-yt="zjkBMFhNj_g"></div>
+    <div class="video-meta">
+      <div class="v-title">Intro to Large Language Models（大语言模型入门）</div>
+      <div class="v-author">Andrej Karpathy <span class="v-duration">59:48</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 现在只需看前 18 分钟</summary>
+      <ul>
+        <li><span class="ts">00:00</span> LLM = 两个文件：参数文件 + 跑参数的代码。参数就是本章的 $\theta$，只不过有 700 亿个。</li>
+        <li><span class="ts">04:17</span> 训练 = 有损压缩互联网。损失函数视角的另一种表述。</li>
+        <li><span class="ts">07:50</span> 下一词预测为什么能逼出「理解」。</li>
+        <li>18 分钟之后讲微调和 Agent，等学到第 8、11 章再回来看，体验完全不同。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec11">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch1"></div>
+
+  <div class="chapter-nav">
+    <a href="../index.html"><div class="nav-label">◀ PREV</div><div class="nav-title">课程主页</div></a>
+    <a href="02-classical-ml.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 2 章 · 经典机器学习算法（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "机器学习与传统编程最本质的区别是什么？",
+    opts: [
+      "机器学习用更多的数据",
+      "传统编程由人写规则，机器学习从「数据+答案」中自动学出规则（函数）",
+      "机器学习必须使用 GPU",
+      "机器学习的代码量更大"
+    ],
+    a: 1,
+    explain: "核心是流程反转：传统编程是 规则+数据→答案；机器学习是 数据+答案→规则。数据量、硬件都只是表象。"
+  },
+  {
+    q: "用历史房价数据预测一套新房的价格，属于哪类任务？",
+    opts: ["分类", "聚类", "回归", "强化学习"],
+    a: 2,
+    explain: "价格是连续值 → 回归。如果改成预测「会不会在 30 天内卖掉」（是/否），就变成分类。区分标准只看输出 y 的类型。"
+  },
+  {
+    q: "MSE 损失中我们对误差取平方。从概率视角，最小化 MSE 等价于什么假设下的最大似然估计？",
+    opts: ["噪声服从均匀分布", "噪声服从高斯分布", "噪声服从拉普拉斯分布", "没有任何概率解释，纯粹工程方便"],
+    a: 1,
+    explain: "假设 y = f(x) + ε，ε ~ N(0, σ²)，写出对数似然并取负，常数项扔掉后恰好是 Σ(ŷ-y)²。顺带一提：若假设拉普拉斯噪声，推出来的是绝对值损失（MAE）——所以 MAE 对离群点更鲁棒。"
+  },
+  {
+    q: "正规方程 w* = (XᵀX)⁻¹Xᵀy 明明一步到位，为什么深度学习不用它？",
+    opts: [
+      "因为它算出来的答案是近似的",
+      "因为求逆是 O(d³) 且闭式解只在线性+MSE 的特例下存在，神经网络损失面没有解析解",
+      "因为它需要标签而神经网络不需要",
+      "因为正规方程容易过拟合"
+    ],
+    a: 1,
+    explain: "两个原因都致命：计算上 d³ 在大模型尺度不可行；数学上非线性模型的损失对参数不再是二次函数，「令梯度=0」解不出闭式解。所以迭代式的梯度下降才是通用引擎。"
+  },
+  {
+    q: "梯度下降中把学习率 η 设得过大，最典型的后果是？",
+    opts: [
+      "收敛非常慢",
+      "陷入局部最优",
+      "每步跨过最低点，损失振荡甚至发散",
+      "模型欠拟合"
+    ],
+    a: 2,
+    explain: "步子太大每次都跨过坑底落到对面更高的坡上，损失越跳越大 → 发散。在 Playground 里把 η 拉满试过的同学对这个画面应该印象深刻。η 太小才是「收敛慢」。"
+  },
+  {
+    q: "Mini-batch 梯度下降成为实践标准（而不是全量 BGD 或单样本 SGD），最准确的理由是？",
+    opts: [
+      "它的梯度估计是无噪声的",
+      "它在「梯度估计质量」与「单步计算成本/GPU 并行效率」之间取得平衡",
+      "它保证找到全局最优",
+      "它不需要设学习率"
+    ],
+    a: 1,
+    explain: "BGD 每步太贵，SGD 噪声太大且无法吃满 GPU 并行。Mini-batch 一次算 B 个样本正好匹配 GPU 的矩阵并行能力，梯度噪声又适中（适度噪声甚至有助于逃出鞍点）。"
+  },
+  {
+    q: "训练误差 0.5%，验证误差 12%。模型处于什么状态，最该做什么？",
+    opts: [
+      "欠拟合，应该加大模型",
+      "过拟合，应该增加数据/正则化/降低模型复杂度",
+      "状态健康，可以上线",
+      "学习率太大，应该调小"
+    ],
+    a: 1,
+    explain: "训练误差极低 + 验证误差高 = 典型过拟合（高方差）：模型把训练集噪声背下来了。对策：更多数据、正则化（第 3 章）、数据增强或早停。反过来「训练误差也高」才是欠拟合。"
+  },
+  {
+    q: "偏差-方差分解中，「方差」一项度量的是什么？",
+    opts: [
+      "数据标签本身的噪声大小",
+      "模型平均预测与真实函数的差距",
+      "换不同训练集时，训练出的模型预测的波动程度",
+      "训练误差与测试误差的差"
+    ],
+    a: 2,
+    explain: "方差 = E[(f̂ - E[f̂])²]，刻画模型对训练数据偶然性的敏感度——换批数据就大变样 = 高方差 = 过拟合倾向。选项 A 是不可约误差 σ²，选项 B 是偏差。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

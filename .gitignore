@@ -1,0 +1,11 @@
+# 视频离线备份：体积大（2.8GB）且单文件超 GitHub 100MB 上限。
+# 页面会在检测不到本地备份时自动回退到 YouTube 在线播放。
+videos/
+
+# 私有开发/迭代日志（含工作对话细节，不公开）
+PROGRESS.md
+
+# macOS / 编辑器杂项
+.DS_Store
+.vscode/
+*.log

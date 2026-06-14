@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 8 章 · 大语言模型 II：对齐与微调 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 08 / llm-alignment · 预计学习时间 180 分钟</p>
+  <h1>大语言模型 II<br>对齐与微调：从<em>模拟器</em>到助手</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/08-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">Base model 不是助手</a></li>
+      <li><a href="#sec2">SFT：监督微调的工程全貌</a></li>
+      <li><a href="#sec3">实战方法论：小模型 + SFT 的垂直任务闭环</a></li>
+      <li><a href="#sec4">LoRA：四两拨千斤的数学</a></li>
+      <li><a href="#sec5">交互实验室：LoRA 计算器</a></li>
+      <li><a href="#sec6">RLHF：用人类偏好当损失函数</a></li>
+      <li><a href="#sec7">DPO：跳过奖励模型的完整推导</a></li>
+      <li><a href="#sec8">GRPO 与 RLVR：推理模型的引擎</a></li>
+      <li><a href="#sec9">代码实战：MLX LoRA 微调全流程</a></li>
+      <li><a href="#sec10">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">Base model 不是助手</h2>
+  <p>预训练结束你得到的不是 ChatGPT，是一个<strong>互联网文档模拟器</strong>：问它「中国的首都是哪里？」，它可能续写「日本的首都是哪里？韩国的首都是哪里？」——因为语料里这句话最常出现在试卷题目列表里。它有海量知识，但人格是「随机网页的下一行」。后训练（post-training）要解决三件事：<strong>格式</strong>（学会对话轮次）、<strong>有用</strong>（回答而不是续写）、<strong>无害</strong>（拒绝危险请求）。路线图就是 InstructGPT 三部曲：SFT → 奖励模型 → RL，外加 2023 年后的平替与升级（DPO、GRPO、RLVR）。</p>
+
+  <h2 id="sec2">SFT：监督微调的工程全貌</h2>
+  <p>SFT 在机制上毫无新意——还是下一词预测交叉熵，只是数据从「随机网页」换成「精心编写的对话示范」，并且<strong>只对回答部分计算损失</strong>（prompt 部分 mask 掉）。对话先经 chat template 序列化：</p>
+  <pre><code>&lt;|im_start|&gt;system
+你是像素画生成器，只输出合法 JSON。&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+画一只 8x8 的橘猫&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+{"palette": ["#000", "#f80", ...], "pixels": [[0,1,...], ...]}&lt;|im_end|&gt;   ← 只有这段算 loss</code></pre>
+  <ul>
+    <li><strong>质量 >> 数量</strong>：LIMA 实验用 1000 条精选示范就把 65B base 调成了可用助手。SFT 主要在「激发」预训练已有的能力并塑形输出分布，不是注入新知识——垃圾示范学到垃圾风格，几乎不可逆。</li>
+    <li><strong>超参直觉</strong>：学习率比预训练小 1-2 个数量级（1e-5 量级，别把基座洗掉）、2-4 个 epoch（SFT 数据小，可以多遍——对照第 7 章预训练的 1 epoch 纪律）、样本打包（packing）提升吞吐。</li>
+  </ul>
+
+  <h2 id="sec3">实战方法论：小模型 + SFT 的垂直任务闭环</h2>
+  <p>一个贯穿本章和第 13 章的真实案例：<strong>让 4B-9B 小模型稳定输出像素画 JSON</strong>（调色板+像素矩阵）。为什么这是聪明的任务设计？</p>
+  <ul>
+    <li><strong>vs 扩散模型</strong>：像素画本质是低分辨率的离散结构数据——格式可校验（JSON schema）、颜色可枚举（调色板）、误差可定位（哪个像素错了）。扩散模型输出连续像素再后处理量化，既不可控也难评测；LLM 直接生成结构化表示，<strong>精准、可控、可程序化验证</strong>。任务表示的选择决定了一半成败。</li>
+    <li><strong>vs 大模型 API</strong>：高频功能调用 flash 级 API 也有成本；指定任务上 SFT 后的 4B-9B 模型可以追平大模型质量，且推理可本地/自托管。「智商够、读书少」的小模型，用窄域 SFT 补上指定任务的「书」。</li>
+  </ul>
+  <p>闭环的标准方法论（每一步都不可省）：</p>
+  <ol>
+    <li><strong>先建评测，再训模型</strong>：写好程序化评测（JSON 可解析率、schema 合规率、调色板约束、视觉规则），跑出 base model 的基线——比如 <strong>0/12</strong>。没有基线，训练后的「感觉变好了」毫无意义。</li>
+    <li><strong>数据集构建</strong>：几千到几万条「指令→标准 JSON」对（人工种子 + 强模型合成 + 程序校验过滤），规模感：~13M token 的数据集在 8B 模型上每 epoch 约 3-4 小时（Apple Silicon 高端机型，MLX 框架）——<strong>过夜可完成完整 SFT</strong>。</li>
+    <li><strong>训练计划</strong>：LoRA 起步（下一节），典型 600 步 ≈ 3 epoch 先验证管线能跑通、loss 在降；评测分数动了，再放大到全量 SFT。</li>
+    <li><strong>对照实验定位问题</strong>：吞吐异常？固定数据/LoRA 配置只换架构（第 7 章 15 倍案例正是这么定位到框架实现的）。质量不行？固定模型只换数据配比。<strong>一次只动一个变量</strong>——第 1 章交叉验证纪律的工程版。</li>
+  </ol>
+  <div class="note">硬件注脚：Apple Silicon 统一内存（Mac Studio 最高 512GB）正在成为本地微调的性价比黑马——单机能装下 70B 级 bf16 全量训练的显存账（去计算器里验证），而同等显存的 GPU 集群贵一个数量级。代价是算力峰值低于 NVIDIA（训练慢）+ MLX 生态对新架构支持滞后（第 7 章的教训）。「数据集和训练管线是积累的资产，训练本身可以等基础设施成熟」——这个顺序判断比任何单次训练都值钱。</div>
+
+  <h2 id="sec4">LoRA：四两拨千斤的数学</h2>
+  <p>全量微调 8B 模型要 ~112GB 训练显存（权重+梯度+Adam 状态）。LoRA 的洞察：<strong>微调引起的权重变化 $\Delta W$ 是低秩的</strong>——任务适配只需在原能力上做小幅旋转。于是冻结 $W$，只训练一个低秩分解的旁路：</p>
+  $$W' = W + \frac{\alpha}{r}\, B A, \qquad B \in \mathbb{R}^{d \times r},\ A \in \mathbb{R}^{r \times d},\ r \ll d$$
+  <p>$A$ 高斯初始化、$B$ 零初始化（保证 $t=0$ 时 $\Delta W = 0$，从基座无扰动出发）。$d{=}4096, r{=}16$ 时，一个 $d\times d$ 矩阵的可训练参数从 16.8M 降到 $r(d+d) = 131$K——<strong>0.8%</strong>。梯度和 Adam 状态只为这 0.8% 保存，显存从 14 字节/参数 暴跌到 2 字节/参数（冻结权重）+ 零头。训练完可把 $BA$ 合并回 $W$，<strong>推理零开销</strong>；或保留为独立 adapter（几十 MB），一个基座热插拔多个任务。</p>
+  <ul>
+    <li><strong>r 怎么选</strong>：8-32 覆盖绝大多数任务；风格/格式类任务 r=8 足够，注入较多新知识则加大 r 并把 MLP 层也纳入目标模块。$\alpha$ 通常取 $r$ 或 $2r$（缩放因子 $\alpha/r$ 保持更新幅度与 r 解耦）。</li>
+    <li><strong>QLoRA</strong>：把冻结权重再量化到 NF4（4.5 bit 信息论最优正态量化），反向时实时反量化算梯度。70B 模型的微调进 48GB 单卡——代价是约 30% 训练减速。</li>
+  </ul>
+
+  <h2 id="sec5">交互实验室：LoRA 计算器</h2>
+  <p><strong>必做实验：① LLaMA-3 8B 默认配置</strong>——看全量 112GB vs LoRA 16GB 的断崖；<strong>② 把 70B 选上，看哪种硬件能跑 QLoRA</strong>；<strong>③ r 从 16 拉到 128</strong>——可训练参数增长 8 倍，但显存几乎不动（大头是冻结权重），理解「LoRA 的显存瓶颈不在 r」；<strong>④ 勾上 MLP 模块</strong>——参数翻几倍，知识注入型任务的标准操作。</p>
+
+  <div class="playground bbox">
+    <h4>lora.memory_calculator</h4>
+    <p class="pg-hint">显存为权重侧粗估（激活/batch 另加 10-20%）· Mac 统一内存按可用比例折算 · ✓=装得下</p>
+    <div id="lora-lab"></div>
+  </div>
+
+  <h2 id="sec6">RLHF：用人类偏好当损失函数</h2>
+  <p>SFT 的天花板：示范者只能演示「好」，无法告诉模型「A 比 B 好多少」，而很多目标（有帮助、诚实、得体）写不成示范、只能比较。RLHF 把比较变成损失：</p>
+  <p><strong>① 奖励模型（RM）</strong>：收集人类对回答对的偏好 $(y_w \succ y_l)$，用 Bradley-Terry 模型把「偏好概率」与「分数差」挂钩并最大似然：</p>
+  $$P(y_w \succ y_l) = \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big), \qquad L_{RM} = -\log \sigma\big(r_\phi(x,y_w) - r_\phi(x,y_l)\big)$$
+  <p><strong>② PPO 优化策略</strong>：让模型生成回答，RM 打分，但<strong>必须加 KL 惩罚</strong>锚住参考模型：</p>
+  $$\max_\pi\ \mathbb{E}_{y \sim \pi}\Big[ r_\phi(x, y) \Big] - \beta\, \mathbb{D}_{KL}\big[\pi(y|x)\, \|\, \pi_{ref}(y|x)\big]$$
+  <div class="warn">没有 KL 项会发生 <strong>reward hacking</strong>：RM 只是人类偏好的有损代理，策略会找到 RM 的盲区——无限堆「当然！很乐意帮您！」、自信地胡编——分数爆表，质量崩塌（古德哈特定律：指标成为目标就不再是好指标）。β 控制「探索新行为」与「保持像样」的平衡。RLHF 的已知副作用：谄媚（sycophancy）与回答同质化——都是过度优化偏好代理的伤痕。</div>
+
+  <h2 id="sec7">DPO：跳过奖励模型的完整推导</h2>
+  <p>RLHF-PPO 工程极重（同时伺候 4 个模型：策略/参考/RM/价值函数）。DPO（2023）发现了一条数学捷径，推导只有三步，值得完整走一遍：</p>
+  <p><strong>第一步</strong>：上面的 KL 约束优化问题存在解析解（变分法标准结果）：</p>
+  $$\pi^*(y|x) = \frac{1}{Z(x)}\, \pi_{ref}(y|x)\, \exp\!\big(r(x,y)/\beta\big)$$
+  <p><strong>第二步</strong>：反解出奖励——$r(x,y) = \beta \log \frac{\pi^*(y|x)}{\pi_{ref}(y|x)} + \beta \log Z(x)$。奖励可以用<strong>策略自身</strong>表示！</p>
+  <p><strong>第三步</strong>：代入 Bradley-Terry 损失，配分函数 $Z(x)$ 在两个回答相减时<strong>恰好消掉</strong>：</p>
+  $$L_{DPO} = -\log \sigma\Big( \beta \log \tfrac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)} - \beta \log \tfrac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)} \Big)$$
+  <p>不用训 RM、不用采样、不用 PPO——<strong>偏好数据直接梯度下降</strong>，像 SFT 一样简单，却隐式地在做同一个 RL 优化。代价：离线方法，不在自己生成的轨迹上学习（第 5 章曝光偏差的幽灵），上限通常低于在线 RL。实践常见组合：DPO 做第一轮便宜对齐，在线 RL（PPO/GRPO）做精修。</p>
+
+  <h2 id="sec8">GRPO 与 RLVR：推理模型的引擎</h2>
+  <p><strong>GRPO</strong>（DeepSeek）对 PPO 砍掉了最重的部件——价值网络（critic）。优势估计改用<strong>组内相对比较</strong>：同一个 prompt 采样 $G$ 个回答，各自的优势就是组内标准化的得分：</p>
+  $$A_i = \frac{r_i - \text{mean}(r_1..r_G)}{\text{std}(r_1..r_G)}$$
+  <p>「比同组平均好就强化、差就抑制」——不需要学一个价值函数来当基线，省一半显存和全部 critic 调参玄学。</p>
+  <p><strong>RLVR</strong>（可验证奖励的强化学习）解决另一头的问题：RM 是有损代理，但<strong>数学题可以对答案、代码可以跑测试</strong>——奖励是程序化的、不可 hack 的。配方（R1 路线）：可验证任务集 + GRPO + 足够算力，模型自发涌现长思维链、反思、自我纠错（「等等，我重新检查一下」），无需人工示范推理过程。这就是 o1/R1 推理模型的引擎，也开辟了 test-time scaling 第二曲线（序章伏笔回收：想得越久越准）。</p>
+  <div class="insight">把全章串成一根轴——<strong>监督信号的进化</strong>：SFT 学「正确示范」（最贵、最稠密）→ RLHF/DPO 学「相对偏好」（便宜些、有损）→ RLVR 学「客观对错」（最便宜、零损、但仅限可验证域）。前沿的开放问题恰好是：怎么把「可验证」的边界推到写作、研究这些主观领域（LLM-as-judge、rubric 奖励、过程奖励模型都是正在进行的尝试）。你的垂直任务若天生可验证（JSON schema 校验！），就站在了奖励工程的捷径上——第 13 章实操。</div>
+
+  <h2 id="sec9">代码实战：MLX LoRA 微调全流程</h2>
+  <span class="code-label">shell · Apple Silicon 上的完整闭环（任务：像素画 JSON 生成器）</span>
+  <pre><code># 0) 评测先行：跑 base model 基线（假设 eval.py 校验 JSON/schema/调色板合规）
+python eval.py --model Qwen/Qwen3-8B --suite pixel_art_v1
+# → baseline: 0/12 pass                    ← 记住这个数字，它是一切结论的参照系
+
+# 1) 数据：jsonl 每行一条 chat 格式样本（~几千条，质量>数量）
+# {"messages":[{"role":"system","content":"你是像素画生成器…"},
+#              {"role":"user","content":"画一只8x8橘猫"},
+#              {"role":"assistant","content":"{\"palette\":[…],\"pixels\":[…]}"}]}
+
+# 2) LoRA 训练（mlx-lm，600 步 ≈ 3 epoch 的管线验证跑）
+python -m mlx_lm lora \
+  --model Qwen/Qwen3-8B \
+  --train --data ./data \
+  --num-layers 16 --batch-size 2 --iters 600 \
+  --learning-rate 1e-5                      # SFT 学习率：比预训练小两个数量级
+
+# 3) 训练后立刻评测对比基线（对照实验纪律）
+python eval.py --model ./adapters --suite pixel_art_v1
+# → 9/12 pass（0→9：管线有效；剩余3个失败案例逐个看，决定加数据还是改 schema）
+
+# 4) 合并 adapter 导出部署（或保留 adapter 热插拔）
+python -m mlx_lm fuse --model Qwen/Qwen3-8B --adapter-path ./adapters</code></pre>
+  <p>规模感速查：~13M token 数据集、8B 模型、Apple Silicon 高端机型 ≈ <strong>每 epoch 3-4 小时</strong>——完整 SFT 是一个过夜任务。这种「白天建数据集和评测、晚上跑训练、早上看分数」的节奏，就是垂直团队后训练的日常。</p>
+
+  <p>视频讲解：Karpathy 通览的后半段正好覆盖本章全部主题（你在第 7 章已经看了前半）：</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01 · 第 7 章视频的后半</span>
+    <div class="video-frame" data-yt="7xTGNNLPyMI"></div>
+    <div class="video-meta">
+      <div class="v-title">Deep Dive into LLMs — 从 1:20:00 看起（SFT/RLHF/推理模型）</div>
+      <div class="v-author">Andrej Karpathy <span class="v-duration">3:31:24</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南 · 本章对应段落</summary>
+      <ul>
+        <li><span class="ts">1:20:00</span> SFT：对话如何变成 token、为什么说你在「问数据标注员」。</li>
+        <li><span class="ts">2:07:00</span> RLHF 与奖励模型的局限（reward hacking 的现场解释）。</li>
+        <li><span class="ts">2:45:00</span> RLVR 与 DeepSeek-R1：可验证奖励如何逼出思维链——§8 的视频版。</li>
+        <li><span class="ts">3:09:00</span> 幻觉、工具使用、模型心理学——通往第 11 章 Agent 的桥。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec10">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch8"></div>
+
+  <div class="chapter-nav">
+    <a href="07-llm-pretraining.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 7 章 · 大语言模型 I：预训练</div></a>
+    <a href="09-llm-inference.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 9 章 · LLM 推理与部署（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "问 base model「中国的首都是哪里？」它续写出更多试题而不是回答，原因是？",
+    opts: [
+      "它不知道答案",
+      "它是文档分布模拟器：语料中这句话最常出现在题目列表语境，续写题目正是最大似然行为",
+      "tokenizer 出错",
+      "上下文太短"
+    ],
+    a: 1,
+    explain: "知识在权重里（预训练已注入），但行为分布是「互联网文档的下一行」。后训练改的是行为分布而非知识本身——这就是「SFT 主要是激发与塑形，不是注入」的含义。"
+  },
+  {
+    q: "SFT 训练时把 prompt 部分的 loss mask 掉，只对回答计算损失，为什么？",
+    opts: [
+      "节省计算量",
+      "我们要模型学会「生成回答」，而不是学会「生成用户的问题」；prompt 只是条件不是目标",
+      "prompt 里有隐私",
+      "防止过拟合"
+    ],
+    a: 1,
+    explain: "目标分布是 P(回答|对话历史)。若对 prompt 也算 loss，模型会把概率质量花在模仿用户提问风格上——既浪费容量又污染行为。chat template + loss mask 是 SFT 数据工程的两个基本件。"
+  },
+  {
+    q: "「先建评测跑出 0/12 基线，再开始训练」这个顺序的核心理由是？",
+    opts: [
+      "评测代码比较好写",
+      "没有基线，训练后的任何改善都无法归因和量化；基线+对照实验是把「感觉变好了」变成工程结论的唯一途径",
+      "基线分数可以写进论文",
+      "训练前模型不能用"
+    ],
+    a: 1,
+    explain: "0/12 → 9/12 是可复现、可汇报、可指导下一步（看 3 个失败案例）的证据链。垂直场景的真正资产是「数据集+评测+管线」这套可迭代系统，单次训练结果只是它的输出。"
+  },
+  {
+    q: "LoRA 中 B 矩阵初始化为零的目的是？",
+    opts: [
+      "节省显存",
+      "保证训练开始时 ΔW=BA=0，模型从与基座完全一致的状态出发，避免随机扰动破坏已有能力",
+      "加速收敛",
+      "数学上必须为零"
+    ],
+    a: 1,
+    explain: "A 随机、B 为零 → 初始旁路输出为零。第一步梯度更新后旁路才开始生效。对照第 3 章「全零初始化灾难」：那里不能全零是因为对称性，这里 A 已随机打破对称，B 置零反而是安全启动的设计。"
+  },
+  {
+    q: "LoRA 把 8B 模型训练显存从 ~112GB 降到 ~16GB+，主要省在哪里？",
+    opts: [
+      "权重本身变小了",
+      "梯度和 Adam 状态（一阶/二阶矩）只需为 0.x% 的可训练参数保存；冻结权重只需 bf16 前向副本",
+      "不再需要激活值",
+      "batch size 变小"
+    ],
+    a: 1,
+    explain: "全量微调 14 字节/参数里有 12 字节是梯度+优化器状态。LoRA 把这部分缩到可训练参数（百分之零点几）上，冻结权重只剩 2 字节/参数。这也解释了实验④：r 翻 8 倍显存几乎不动——大头在冻结权重。"
+  },
+  {
+    q: "RLHF 中 KL 惩罚项 β·KL[π‖π_ref] 防的是什么？",
+    opts: [
+      "训练太慢",
+      "reward hacking：RM 是人类偏好的有损代理，无约束优化会让策略钻 RM 的盲区（谄媚、空洞堆砌），分数高但质量崩",
+      "显存溢出",
+      "梯度爆炸"
+    ],
+    a: 1,
+    explain: "古德哈特定律的 RL 版。KL 项把策略锚在参考模型附近，「在像样的语言行为流形上小步优化」。谄媚（sycophancy）正是这种过度优化留下的著名伤痕。"
+  },
+  {
+    q: "DPO 推导的关键一步是？",
+    opts: [
+      "用更大的奖励模型",
+      "KL 约束 RL 问题有闭式解 π* ∝ π_ref·exp(r/β)，反解出 r 用策略自身表示，代入 Bradley-Terry 后配分函数 Z(x) 相减消掉",
+      "把 PPO 的 clip 范围调大",
+      "用监督学习预测奖励值"
+    ],
+    a: 1,
+    explain: "「你的语言模型悄悄是个奖励模型」。从此偏好数据可以直接梯度下降，省掉 RM 训练、采样和 PPO 全套。代价：离线学习（不在自己的轨迹上训练），上限通常低于在线 RL——常用作第一轮便宜对齐。"
+  },
+  {
+    q: "GRPO 相比 PPO 的核心简化是？",
+    opts: [
+      "不需要奖励信号",
+      "砍掉价值网络（critic）：对同一 prompt 采样 G 个回答，用组内均值/标准差归一化作为优势估计",
+      "不需要 KL 约束",
+      "只训练最后一层"
+    ],
+    a: 1,
+    explain: "PPO 的 critic 要单独训练、占同级显存、调参玄学多。GRPO 用「组内相对好坏」替代学习出来的基线——省一半显存，特别适合奖励来自终局判定（对/错）的 RLVR 场景。DeepSeek-R1 的选择。"
+  },
+  {
+    q: "RLVR 能逼出长思维链和自我纠错行为，前提条件是？",
+    opts: [
+      "有人工标注的思维链示范",
+      "任务的奖励可程序化验证（数学对答案/代码跑测试）——奖励无损且不可 hack，模型在 RL 中自发发现「多想、回查」能提高奖励",
+      "模型参数必须超过 100B",
+      "使用特殊的注意力机制"
+    ],
+    a: 1,
+    explain: "R1-Zero 的核心发现：无需示范推理过程，可验证奖励+GRPO+算力就能涌现反思行为。监督信号进化链的终点：示范→偏好→对错。你的任务若天生可验证（如 JSON schema），就握着奖励工程的捷径。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/lora.js"></script>
+</body>
+</html>
