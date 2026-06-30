@@ -145,7 +145,7 @@ function initBoundaryPlayground() {
     if (!points.length) {
       ctx.fillStyle = 'rgba(233,235,223,0.35)';
       ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('👆 Click to add data points (use the button to switch class), or pick a preset dataset', dim.w / 2, dim.h / 2);
+      ctx.fillText('Click to add data points (use the button to switch class), or pick a preset dataset', dim.w / 2, dim.h / 2);
     }
     // training-set accuracy
     if (points.length) {

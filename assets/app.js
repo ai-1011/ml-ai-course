@@ -130,9 +130,9 @@ function initQuiz() {
       const correct = data.filter((q, qi) => answers[qi] === q.a).length;
       scoreEl.classList.add('show');
       const pct = Math.round((correct / data.length) * 100);
-      let verdict = pct === 100 ? '🏆 Perfect score! You are ready for the next chapter.'
-        : pct >= 70 ? '👍 Nice work! Review the explanations for the questions you missed.'
-        : '📖 We recommend rereading the relevant sections of this chapter before retaking the quiz.';
+      let verdict = pct === 100 ? '<i data-lucide="trophy" class="lc"></i> Perfect score! You are ready for the next chapter.'
+        : pct >= 70 ? '<i data-lucide="thumbs-up" class="lc"></i> Nice work! Review the explanations for the questions you missed.'
+        : '<i data-lucide="book-open" class="lc"></i> We recommend rereading the relevant sections of this chapter before retaking the quiz.';
       scoreEl.innerHTML = `Score: ${correct} / ${data.length} (${pct}%) &nbsp; ${verdict}`;
     } else {
       scoreEl.classList.remove('show');
@@ -285,7 +285,7 @@ function initRegressionPlayground() {
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.font = '15px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('👆 Click here to add data points, or pick a preset dataset below', dim.w / 2, dim.h / 2);
+      ctx.fillText('Click here to add data points, or pick a preset dataset below', dim.w / 2, dim.h / 2);
     }
   }
 
@@ -328,7 +328,7 @@ function initRegressionPlayground() {
 
   document.getElementById('pg-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ Pause' : '▶ Start Training';
+    this.textContent = running ? 'Pause' : '▶ Start Training';
   });
   document.getElementById('pg-step').addEventListener('click', () => step());
   document.getElementById('pg-reset').addEventListener('click', () => {
@@ -401,12 +401,13 @@ function initIndexProgress() {
     const total = TOTALS[id];
     const el = document.createElement('div');
     el.className = 'ch-progress' + (done >= total ? ' full' : '');
-    el.textContent = done >= total ? `✓ Quiz complete ${done}/${total}` : `✏️ Quiz progress ${done}/${total}`;
+    el.innerHTML = done >= total ? `✓ Quiz complete ${done}/${total}` : `<i data-lucide="pencil" class="lc"></i> Quiz progress ${done}/${total}`;
     card.children[1]?.appendChild(el);
   });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  initIcons();
   initVideoCards();
   initQuiz();
   initReadProgress();
@@ -414,3 +415,26 @@ document.addEventListener('DOMContentLoaded', () => {
   initTokenStream();
   initIndexProgress();
 });
+
+// ---------- 7. Lucide icons (replace emoji; load once from CDN, re-render dynamic content) ----------
+function renderIcons() { if (window.lucide) window.lucide.createIcons(); }
+function initIcons() {
+  if (window.lucide) { renderIcons(); }
+  else {
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/lucide@latest/dist/umd/lucide.min.js';
+    s.onload = renderIcons;
+    document.head.appendChild(s);
+  }
+  // Icons injected after load (quiz scores, agent steps, progress cards…) re-render here.
+  var mo = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var nodes = muts[i].addedNodes;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (n.nodeType === 1 && ((n.matches && n.matches('[data-lucide]')) || (n.querySelector && n.querySelector('[data-lucide]')))) { renderIcons(); return; }
+      }
+    }
+  });
+  if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+}

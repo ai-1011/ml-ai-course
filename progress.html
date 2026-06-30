@@ -105,7 +105,7 @@
     if (!done) stats = '<span style="opacity:0.5">Not started</span>';
     else if (correct === null) stats = `Answered ${done}/${total} (legacy record has no mistake data; retake to build a mistake log)`;
     else if (wrong.length) stats = `Answered ${done}/${total} · ${correct} correct · <span class="pr-wrong">Missed: Q${wrong.join(', Q')}</span>`;
-    else stats = `Answered ${done}/${total} · all correct 🏆`;
+    else stats = `Answered ${done}/${total} · all correct <i data-lucide="trophy" class="lc"></i>`;
 
     list.insertAdjacentHTML('beforeend', `
       <div class="pr-card">

@@ -3,7 +3,7 @@
    步进播放两条手工编排的真实感轨迹：
    ① 天气+邮件（含条件分支：查到下雨才发邮件）
    ② 订单退款（含工具报错 → Agent 自主修正重试）
-   每一步渲染为卡片：🧠思考 / 🔧工具调用 / 📥观察 / ✅最终答复
+   每一步渲染为卡片：<i data-lucide="brain" class="lc"></i>思考 / <i data-lucide="wrench" class="lc"></i>工具调用 / <i data-lucide="inbox" class="lc"></i>观察 / <i data-lucide="circle-check" class="lc"></i>最终答复
    ============================================================ */
 
 function initAgentLoopLab() {
@@ -33,7 +33,7 @@ function initAgentLoopLab() {
         { k: 'user', text: '帮订单 20260612-88 申请退款，理由是商品瑕疵。' },
         { k: 'think', text: '直接调用退款工具，参数：订单号和理由。' },
         { k: 'tool', name: 'create_refund', args: { order_id: '20260612-88', reason: '商品瑕疵' } },
-        { k: 'obs', text: '❌ Error 422: invalid order_id format — expected "ORD-" prefix (e.g. ORD-20260612-88)', error: true },
+        { k: 'obs', text: '<i data-lucide="circle-x" class="lc"></i> Error 422: invalid order_id format — expected "ORD-" prefix (e.g. ORD-20260612-88)', error: true },
         { k: 'think', text: '工具报错：订单号需要 ORD- 前缀。这是格式问题不是业务失败——修正参数重试，而不是放弃或编造结果。' },
         { k: 'tool', name: 'create_refund', args: { order_id: 'ORD-20260612-88', reason: '商品瑕疵' } },
         { k: 'obs', text: '{ "status": "pending_review", "refund_id": "RF-3309", "eta": "3-5 个工作日" }' },
@@ -79,20 +79,20 @@ function initAgentLoopLab() {
     const div = document.createElement('div');
     div.className = 'ag-card';
     if (s.k === 'user') {
-      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)">👤 用户</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)"><i data-lucide="user" class="lc"></i> 用户</div><div>${s.text}</div>`;
     } else if (s.k === 'think') {
       div.classList.add('ag-think');
-      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)">🧠 思考（模型输出的推理 token）</div><div style="color:#c4c7b8">${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)"><i data-lucide="brain" class="lc"></i> 思考（模型输出的推理 token）</div><div style="color:#c4c7b8">${s.text}</div>`;
     } else if (s.k === 'tool') {
       div.classList.add('ag-tool');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">🔧 工具调用</div>
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)"><i data-lucide="wrench" class="lc"></i> 工具调用</div>
         <pre style="margin:6px 0 0;padding:10px 14px"><code>${s.name}(${JSON.stringify(s.args, null, 2).replace(/[{}]/g, '').trim()})</code></pre>`;
     } else if (s.k === 'obs') {
-      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}">📥 观察（工具返回，进入下一轮上下文）</div>
+      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}"><i data-lucide="inbox" class="lc"></i> 观察（工具返回，进入下一轮上下文）</div>
         <code style="display:block;padding:8px 12px;margin-top:6px;${s.error ? 'color:var(--red);border-color:rgba(239,123,109,0.4)' : ''}">${s.text}</code>`;
     } else {
       div.classList.add('ag-done');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">✅ 最终答复</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)"><i data-lucide="circle-check" class="lc"></i> 最终答复</div><div>${s.text}</div>`;
     }
     return div;
   }

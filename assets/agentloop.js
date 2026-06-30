@@ -3,7 +3,7 @@
    Step through two hand-authored, realistic traces:
    ① Weather + email (with a conditional branch: only send email if rain is found)
    ② Order refund (with a tool error → agent self-corrects and retries)
-   Each step renders as a card: 🧠 Thought / 🔧 Tool call / 📥 Observation / ✅ Final answer
+   Each step renders as a card: <i data-lucide="brain" class="lc"></i> Thought / <i data-lucide="wrench" class="lc"></i> Tool call / <i data-lucide="inbox" class="lc"></i> Observation / <i data-lucide="circle-check" class="lc"></i> Final answer
    ============================================================ */
 
 function initAgentLoopLab() {
@@ -33,7 +33,7 @@ function initAgentLoopLab() {
         { k: 'user', text: 'Request a refund for order 20260612-88; the reason is a defective product.' },
         { k: 'think', text: 'Call the refund tool directly with the parameters: order ID and reason.' },
         { k: 'tool', name: 'create_refund', args: { order_id: '20260612-88', reason: 'defective product' } },
-        { k: 'obs', text: '❌ Error 422: invalid order_id format — expected "ORD-" prefix (e.g. ORD-20260612-88)', error: true },
+        { k: 'obs', text: '<i data-lucide="circle-x" class="lc"></i> Error 422: invalid order_id format — expected "ORD-" prefix (e.g. ORD-20260612-88)', error: true },
         { k: 'think', text: 'The tool returned an error: the order ID needs an ORD- prefix. This is a format issue, not a business failure — fix the parameter and retry, rather than giving up or fabricating a result.' },
         { k: 'tool', name: 'create_refund', args: { order_id: 'ORD-20260612-88', reason: 'defective product' } },
         { k: 'obs', text: '{ "status": "pending_review", "refund_id": "RF-3309", "eta": "3-5 business days" }' },
@@ -79,20 +79,20 @@ function initAgentLoopLab() {
     const div = document.createElement('div');
     div.className = 'ag-card';
     if (s.k === 'user') {
-      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)">👤 User</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)"><i data-lucide="user" class="lc"></i> User</div><div>${s.text}</div>`;
     } else if (s.k === 'think') {
       div.classList.add('ag-think');
-      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)">🧠 Thought (the model's reasoning tokens)</div><div style="color:#c4c7b8">${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)"><i data-lucide="brain" class="lc"></i> Thought (the model's reasoning tokens)</div><div style="color:#c4c7b8">${s.text}</div>`;
     } else if (s.k === 'tool') {
       div.classList.add('ag-tool');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">🔧 Tool call</div>
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)"><i data-lucide="wrench" class="lc"></i> Tool call</div>
         <pre style="margin:6px 0 0;padding:10px 14px"><code>${s.name}(${JSON.stringify(s.args, null, 2).replace(/[{}]/g, '').trim()})</code></pre>`;
     } else if (s.k === 'obs') {
-      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}">📥 Observation (tool output, fed into the next context)</div>
+      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}"><i data-lucide="inbox" class="lc"></i> Observation (tool output, fed into the next context)</div>
         <code style="display:block;padding:8px 12px;margin-top:6px;${s.error ? 'color:var(--red);border-color:rgba(239,123,109,0.4)' : ''}">${s.text}</code>`;
     } else {
       div.classList.add('ag-done');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">✅ Final answer</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)"><i data-lucide="circle-check" class="lc"></i> Final answer</div><div>${s.text}</div>`;
     }
     return div;
   }

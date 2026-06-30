@@ -105,7 +105,7 @@
     if (!done) stats = '<span style="opacity:0.5">未开始</span>';
     else if (correct === null) stats = `已答 ${done}/${total}（旧记录无错题数据，重做可生成错题本）`;
     else if (wrong.length) stats = `已答 ${done}/${total} · 答对 ${correct} · <span class="pr-wrong">错题：Q${wrong.join('、Q')}</span>`;
-    else stats = `已答 ${done}/${total} · 全部答对 🏆`;
+    else stats = `已答 ${done}/${total} · 全部答对 <i data-lucide="trophy" class="lc"></i>`;
 
     list.insertAdjacentHTML('beforeend', `
       <div class="pr-card">

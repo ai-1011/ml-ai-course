@@ -24,7 +24,7 @@
   <h1>Designing Agentic AI Systems<br>When the Model Gets <em>Tools and a Loop</em></h1>
 
   <div class="audio-card bbox">
-    <span class="a-icon">🎙️</span>
+    <span class="a-icon"><i data-lucide="mic" class="lc"></i></span>
     <div>
       <div class="a-label">AUDIO // Chapter Audio Guide</div>
       <audio controls preload="none" src="../audio/11-intro.m4a"></audio>
@@ -268,7 +268,7 @@ TOOLS = [{
 
 def execute(name, args):                      # execution always happens in your code
     if name == "send_email":                  # guardrail: write operations go through approval
-        if input(f"⚠️ Send email to {args['to']}? [y/N] ") != "y":
+        if input(f"Send email to {args['to']}? [y/N] ") != "y":
             return {"error": "User declined this send"}   # a refusal is also an observation; let the model wrap up itself
     return REAL_IMPLEMENTATIONS[name](**args)
 

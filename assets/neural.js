@@ -161,7 +161,7 @@ function initNeuralPlayground() {
   // ---------- Controls ----------
   document.getElementById('nn-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ Pause' : '▶ Train';
+    this.textContent = running ? 'Pause' : '▶ Train';
   });
   document.getElementById('nn-reset').addEventListener('click', reset);
   document.getElementById('nn-h').addEventListener('input', function () {

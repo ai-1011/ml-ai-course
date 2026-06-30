@@ -142,7 +142,7 @@ function initBoundaryPlayground() {
     if (!points.length) {
       ctx.fillStyle = 'rgba(233,235,223,0.35)';
       ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('👆 点击添加数据点（按钮切换类别），或选择预设数据集', dim.w / 2, dim.h / 2);
+      ctx.fillText('点击添加数据点（按钮切换类别），或选择预设数据集', dim.w / 2, dim.h / 2);
     }
     // 训练集准确率
     if (points.length) {

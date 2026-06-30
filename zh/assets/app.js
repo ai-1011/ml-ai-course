@@ -130,9 +130,9 @@ function initQuiz() {
       const correct = data.filter((q, qi) => answers[qi] === q.a).length;
       scoreEl.classList.add('show');
       const pct = Math.round((correct / data.length) * 100);
-      let verdict = pct === 100 ? '🏆 满分！可以进入下一章了。'
-        : pct >= 70 ? '👍 不错！建议回看做错的题的解析。'
-        : '📖 建议重读本章相关小节后重做测验。';
+      let verdict = pct === 100 ? '<i data-lucide="trophy" class="lc"></i> 满分！可以进入下一章了。'
+        : pct >= 70 ? '<i data-lucide="thumbs-up" class="lc"></i> 不错！建议回看做错的题的解析。'
+        : '<i data-lucide="book-open" class="lc"></i> 建议重读本章相关小节后重做测验。';
       scoreEl.innerHTML = `得分：${correct} / ${data.length}（${pct}%）　${verdict}`;
     } else {
       scoreEl.classList.remove('show');
@@ -285,7 +285,7 @@ function initRegressionPlayground() {
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.font = '15px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('👆 点击此处添加数据点，或选择下方预设数据集', dim.w / 2, dim.h / 2);
+      ctx.fillText('点击此处添加数据点，或选择下方预设数据集', dim.w / 2, dim.h / 2);
     }
   }
 
@@ -328,7 +328,7 @@ function initRegressionPlayground() {
 
   document.getElementById('pg-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ 暂停' : '▶ 开始训练';
+    this.textContent = running ? '暂停' : '▶ 开始训练';
   });
   document.getElementById('pg-step').addEventListener('click', () => step());
   document.getElementById('pg-reset').addEventListener('click', () => {
@@ -401,12 +401,13 @@ function initIndexProgress() {
     const total = TOTALS[id];
     const el = document.createElement('div');
     el.className = 'ch-progress' + (done >= total ? ' full' : '');
-    el.textContent = done >= total ? `✓ 测验完成 ${done}/${total}` : `✏️ 测验进度 ${done}/${total}`;
+    el.innerHTML = done >= total ? `✓ 测验完成 ${done}/${total}` : `<i data-lucide="pencil" class="lc"></i> 测验进度 ${done}/${total}`;
     card.children[1]?.appendChild(el);
   });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  initIcons();
   initVideoCards();
   initQuiz();
   initReadProgress();
@@ -414,3 +415,26 @@ document.addEventListener('DOMContentLoaded', () => {
   initTokenStream();
   initIndexProgress();
 });
+
+// ---------- 7. Lucide icons (replace emoji; load once from CDN, re-render dynamic content) ----------
+function renderIcons() { if (window.lucide) window.lucide.createIcons(); }
+function initIcons() {
+  if (window.lucide) { renderIcons(); }
+  else {
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/lucide@latest/dist/umd/lucide.min.js';
+    s.onload = renderIcons;
+    document.head.appendChild(s);
+  }
+  // Icons injected after load (quiz scores, agent steps, progress cards…) re-render here.
+  var mo = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var nodes = muts[i].addedNodes;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (n.nodeType === 1 && ((n.matches && n.matches('[data-lucide]')) || (n.querySelector && n.querySelector('[data-lucide]')))) { renderIcons(); return; }
+      }
+    }
+  });
+  if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+}

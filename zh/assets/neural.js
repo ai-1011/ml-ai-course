@@ -160,7 +160,7 @@ function initNeuralPlayground() {
   // ---------- 控件 ----------
   document.getElementById('nn-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ 暂停' : '▶ 开始训练';
+    this.textContent = running ? '暂停' : '▶ 开始训练';
   });
   document.getElementById('nn-reset').addEventListener('click', reset);
   document.getElementById('nn-h').addEventListener('input', function () {

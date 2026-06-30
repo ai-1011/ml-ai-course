@@ -24,7 +24,7 @@
   <h1>Agentic AI 系统设计<br>当模型拿到<em>工具和循环</em></h1>
 
   <div class="audio-card bbox">
-    <span class="a-icon">🎙️</span>
+    <span class="a-icon"><i data-lucide="mic" class="lc"></i></span>
     <div>
       <div class="a-label">AUDIO // 本章语音导读</div>
       <audio controls preload="none" src="../audio/11-intro.m4a"></audio>
@@ -263,7 +263,7 @@ TOOLS = [{
 
 def execute(name, args):                      # 执行永远在你的代码里
     if name == "send_email":                  # 护栏：写操作走审批
-        if input(f"⚠️ 发邮件给 {args['to']}？[y/N] ") != "y":
+        if input(f"发邮件给 {args['to']}？[y/N] ") != "y":
             return {"error": "用户拒绝了本次发送"}   # 拒绝也是观察，让模型自己收尾
     return REAL_IMPLEMENTATIONS[name](**args)
 
