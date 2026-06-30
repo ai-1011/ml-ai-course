@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 章 · CNN 与计算机视觉 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../../chapters/04-cnn-vision.html" class="lang-switch">EN</a>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 04 / cnn-vision · 预计学习时间 120 分钟</p>
+  <h1>CNN 与计算机视觉<br>把<em>先验</em>焊进架构</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/04-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">全连接的灾难：为什么图像需要新架构</a></li>
+      <li><a href="#sec2">卷积：局部连接 + 权重共享</a></li>
+      <li><a href="#sec3">交互实验室：亲手当一回卷积核</a></li>
+      <li><a href="#sec4">卷积层的工程细节：尺寸、通道、感受野</a></li>
+      <li><a href="#sec5">架构演进：LeNet → ResNet 的五次顿悟</a></li>
+      <li><a href="#sec6">残差连接：梯度的高速公路</a></li>
+      <li><a href="#sec7">ViT：当图像变成 token 序列</a></li>
+      <li><a href="#sec8">代码实战：PyTorch 实现 ResNet 块</a></li>
+      <li><a href="#sec9">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">全连接的灾难：为什么图像需要新架构</h2>
+  <p>把第 3 章的 MLP 直接用在图像上试试：一张 224×224 的 RGB 图展平后是 150,528 维。第一个隐藏层哪怕只要 1000 个单元，参数就是 <strong>1.5 亿</strong>——只是一层。更糟的是结构性的浪费：</p>
+  <ul>
+    <li><strong>无视空间局部性</strong>：展平后，相邻像素和相隔半张图的像素在模型眼里没有任何区别。</li>
+    <li><strong>无视平移规律</strong>：识别左上角的猫和右下角的猫，全连接要学两套完全独立的权重——同一个知识被迫学无数遍。</li>
+  </ul>
+  <p>解决思路是本章的灵魂概念：<strong>归纳偏置（inductive bias）</strong>——把我们对数据的先验知识直接焊进网络结构，让参数不必浪费在重新发现「图像是平移规律的、局部相关的」这种常识上。</p>
+
+  <h2 id="sec2">卷积：局部连接 + 权重共享</h2>
+  <p>卷积层用两条结构约束实现这个先验：</p>
+  $$ (I * K)(i, j) = \sum_{m}\sum_{n} I(i+m,\, j+n)\, K(m, n) $$
+  <p>一个小窗口（卷积核，如 3×3 的 9 个权重）在图像上滑动，每个位置算一次加权和。两条约束的含义：</p>
+  <ul>
+    <li><strong>局部连接</strong>：每个输出只看 3×3 邻域——「有用的模式是局部的」（边缘、角点、斑点）。</li>
+    <li><strong>权重共享</strong>：整张图共用同一组 9 个权重——「检测器在哪儿都该长一样」。数学上这保证了<strong>平移等变性</strong>：输入平移，输出 feature map 跟着平移，模式只学一次。</li>
+  </ul>
+  <div class="note">参数量对比，感受一下归纳偏置的威力：全连接层 150528×1000 ≈ <strong>1.5 亿</strong>参数；一个 64 通道的 3×3 卷积层是 3×3×3×64 = <strong>1728</strong> 个参数。十万倍的压缩，换来的不是表达力损失，而是把「平移不变」这个真理免费送给了模型。第 1 章偏差-方差语言：归纳偏置 = 主动增大偏差换方差暴跌——当先验正确时，这笔交易稳赚。</div>
+  <p>关键认知：<strong>卷积核的 9 个数字就是可学习的权重 $\theta$</strong>。训练前它是随机噪声，训练后它「长成」边缘检测器、纹理检测器……没人手工设计它们——这正是与传统图像处理（人工设计 Sobel 算子）的分水岭。下面你将亲手扮演一次「训练好的卷积核」，体会一个核能看见什么、看不见什么。</p>
+
+  <h2 id="sec3">交互实验室：亲手当一回卷积核</h2>
+  <p><strong>必做实验：① Sobel-X 与 Sobel-Y 对比</strong>——看竖直边缘和水平边缘如何被分别「点亮」（方块的四条边只亮两条）；<strong>② 渐变带的沉默</strong>——平滑变化的区域边缘检测输出接近 0，卷积检测的是「突变」不是「亮度」；<strong>③ 把视图切到 ReLU</strong>——这就是真实 CNN 里下一层收到的东西：负响应被砍掉，只留「检测到了」的信号；<strong>④ 手动改数字</strong>——把 9 个权重清零只留中心为 1（恒等核），再随机乱填，体会「未训练的核」输出的是无意义噪声。</p>
+
+  <div class="playground bbox">
+    <h4>conv2d.apply(kernel)</h4>
+    <p class="pg-hint">中间的 3×3 就是卷积核的 9 个权重，直接编辑数字，或用预设。右侧 feature map 用磷光绿表示激活强度（它是神经元的兴奋程度，不是照片）。</p>
+    <div class="cv-row">
+      <div>
+        <canvas id="cv-src"></canvas>
+        <div class="cv-col-label">输入图像（程序生成的边缘标本集）</div>
+      </div>
+      <div>
+        <div id="cv-kernel"></div>
+        <div class="cv-col-label" id="cv-preset-name">Sobel-X</div>
+      </div>
+      <div>
+        <canvas id="cv-out"></canvas>
+        <div class="cv-col-label">feature map（输出）</div>
+      </div>
+    </div>
+    <div class="cv-presets">
+      <button data-cv-preset="identity">恒等</button>
+      <button data-cv-preset="sobelx">Sobel-X 竖直边缘</button>
+      <button data-cv-preset="sobely">Sobel-Y 水平边缘</button>
+      <button data-cv-preset="diag">45° 斜边</button>
+      <button data-cv-preset="laplace">拉普拉斯</button>
+      <button data-cv-preset="sharpen">锐化</button>
+      <button data-cv-preset="blur">模糊</button>
+      <button data-cv-preset="emboss">浮雕</button>
+    </div>
+    <div class="pg-controls" style="margin-top:14px">
+      <label>输出视图 <select id="cv-view">
+        <option value="abs">绝对值（看响应强度）</option>
+        <option value="relu">ReLU（真实 CNN 下一层看到的）</option>
+        <option value="raw">原始值（灰=0，亮=正，暗=负）</option>
+      </select></label>
+    </div>
+  </div>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01</span>
+    <div class="video-frame" data-yt="KuXjwB4LzSA"></div>
+    <div class="video-meta">
+      <div class="v-title">But what is a convolution?（卷积到底是什么）</div>
+      <div class="v-author">3Blue1Brown <span class="v-duration">23:01</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南</summary>
+      <ul>
+        <li><span class="ts">08:22</span> 图像上的滑动窗口与模糊/边缘核——刚才实验室操作的动画版。</li>
+        <li><span class="ts">12:30</span> 卷积定理与 FFT 加速——选听，但能让你明白「卷积」这个数学词为何如此通用。</li>
+        <li>注意：深度学习框架里的「卷积」严格说是互相关（不翻转核），因为核是学出来的，翻不翻转无所谓。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec4">卷积层的工程细节：尺寸、通道、感受野</h2>
+  <h3>输出尺寸公式</h3>
+  $$ O = \left\lfloor \frac{N + 2P - F}{S} \right\rfloor + 1 $$
+  <p>$N$ 输入尺寸、$F$ 核尺寸、$P$ 补零圈数（padding）、$S$ 步幅（stride）。两个常用配置背下来：3×3 核 + $P{=}1$ + $S{=}1$ → 尺寸不变；$S{=}2$ → 尺寸减半（现代架构常用它取代池化做下采样）。</p>
+  <h3>通道：一层不止一个核</h3>
+  <p>一个核只能找一种模式，所以每层并行学几十上百个核。输入 $C_{in}$ 通道时，每个核实际是 $F \times F \times C_{in}$ 的小立方体，输出堆成 $C_{out}$ 个 feature map。参数量 $= F^2 C_{in} C_{out} + C_{out}$。RGB 图第一层 64 核：3×3×3×64+64 = 1792。</p>
+  <h3>池化与感受野</h3>
+  <p>2×2 最大池化把尺寸减半：保留「这附近有没有检测到」、扔掉「精确在哪」——花小代价买<strong>局部平移不变性</strong>。更重要的副产品是<strong>感受野</strong>的扩张：堆叠 3×3 卷积，第二层的每个神经元间接看到 5×5、第三层 7×7……配合下采样，深层神经元的感受野覆盖大半张图。<strong>层级特征</strong>由此涌现：浅层学边缘 → 中层把边缘拼成纹理和部件（眼睛、轮子）→ 深层把部件拼成物体。第 1 章视频里 3B1B 画的「层层抽象」假想图，在 CNN 里是真实可视化的（Zeiler & Fergus 2014）。</p>
+  <div class="insight">两层 3×3（感受野 5×5，参数 $2\times 9C^2{=}18C^2$，夹两次非线性）严格优于一层 5×5（参数 $25C^2$，一次非线性）——更少参数、更深的非线性、同样的视野。这就是 VGG 的全部秘密：<strong>只用 3×3，靠深度堆感受野</strong>。此后「小核堆深」成为共识。</div>
+
+  <h2 id="sec5">架构演进：LeNet → ResNet 的五次顿悟</h2>
+  <table>
+    <tr><th>架构（年）</th><th>层数</th><th>顿悟</th></tr>
+    <tr><td>LeNet-5（1998）</td><td>5</td><td>卷积+池化+全连接的基本配方成立，读了美国 10% 的支票</td></tr>
+    <tr><td>AlexNet（2012）</td><td>8</td><td>同样的配方 × GPU × 大数据就能引爆；ReLU、Dropout 加持（序章讲过这一刻）</td></tr>
+    <tr><td>VGG（2014）</td><td>19</td><td>架构可以极简：从头到尾只用 3×3，深度即正义</td></tr>
+    <tr><td>GoogLeNet（2014）</td><td>22</td><td>并联多尺度分支（Inception），1×1 卷积做通道压缩省算力</td></tr>
+    <tr><td>ResNet（2015）</td><td>152</td><td><strong>残差连接打破深度墙</strong>，错误率 3.6% 首超人类（5.1%）——详见下节</td></tr>
+  </table>
+  <p>VGG 之后大家自然地继续堆深，然后撞墙了：<strong>56 层的普通网络训练误差反而比 20 层高</strong>。注意不是过拟合（训练误差都变差了），是<strong>优化失败</strong>——理论上 56 层至少能把多出的 36 层学成恒等映射来追平 20 层，但梯度下降找不到这个解。深度的收益被优化的困难吃掉了。</p>
+
+  <h2 id="sec6">残差连接：梯度的高速公路</h2>
+  <p>何恺明的解法是给优化「修路」。普通块要求层直接学目标映射 $H(x)$；残差块改为学<strong>修正量</strong> $F(x) = H(x) - x$，输出：</p>
+  $$ y = F(x) + x $$
+  <p>两个立竿见影的效果：</p>
+  <ul>
+    <li><strong>恒等映射变免费</strong>：想让这层「什么都不做」，只需把权重推向 0（$F\to 0$ 则 $y = x$）——这是梯度下降最擅长的事。多余的层至少无害，深度不再有惩罚。</li>
+    <li><strong>梯度无损回传</strong>：对 $y = F(x) + x$ 求导，$\frac{\partial y}{\partial x} = \frac{\partial F}{\partial x} + I$。回忆第 3 章的 δ 递推——误差每过一层都要乘权重和激活导数，可能逐层衰减；现在那个 <strong>$+I$ 给梯度开了一条不经过任何乘法的直通车道</strong>，损失的梯度可以从第 152 层一步流到第 1 层。梯度消失被架构性地解决了。</li>
+  </ul>
+  <div class="note">残差连接可能是 2012 年以来<strong>泛化能力最强的单个架构发明</strong>：今天每个 Transformer 块里都有两条残差连接（第 6 章你会亲手写 <code>x = x + attn(norm(x))</code>），GPT 本质上是一摞残差块。「LLM 是 ResNet 的精神后裔」并不夸张。配方的另一半是 BatchNorm（第 3 章已推导）：卷积后、激活前，conv→BN→ReLU 三件套。</div>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 02</span>
+    <div class="video-frame" data-yt="HGwBXDKFk9I"></div>
+    <div class="video-meta">
+      <div class="v-title">Neural Networks Part 8: Image Classification with CNNs（CNN 图像分类）</div>
+      <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">15:24</span></div>
+    </div>
+    <details class="video-guide">
+      <summary>观看指南</summary>
+      <ul>
+        <li><span class="ts">03:00</span> 卷积核滑动计算 feature map 的逐数字演示——和实验室的操作一一对应。</li>
+        <li><span class="ts">07:30</span> 最大池化为什么保留「检测到没有」、丢弃「精确位置」。</li>
+        <li><span class="ts">11:00</span> 整条管线串起来：conv→pool→flatten→全连接——LeNet 的完整骨架。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec7">ViT：当图像变成 token 序列</h2>
+  <p>2020 年的 Vision Transformer 提出了挑衅性的问题：卷积的归纳偏置是必需品还是拐杖？做法暴力而优雅：把图像切成 16×16 的 patch，每个 patch 展平后线性投影成一个向量——<strong>把 patch 当作「视觉单词」</strong>，喂给标准 Transformer（第 6 章的主角），让自注意力自己学习 patch 之间的关系。</p>
+  <p>结果完美呼应第 1 章的偏差-方差框架：<strong>中小数据集上 ViT 输给 CNN</strong>（没有平移先验，方差大）；<strong>数据量到亿级后 ViT 反超</strong>——数据足够时，模型能自己学出比人工先验更好的「先验」，硬编码的偏置反而成了天花板。这也是《苦涩的教训》（附录信息源里 Sutton 那篇两页雄文）的又一次应验：<strong>通用方法 + 更多算力数据，长期总是赢过人工先验</strong>。2026 年的格局：纯视觉任务 CNN（含 ConvNeXt）与 ViT 并存，但多模态 LLM 的视觉编码器几乎清一色 ViT 系——因为它和语言塔共享同一种架构语言。</p>
+
+  <h2 id="sec8">代码实战：PyTorch 实现 ResNet 块</h2>
+  <span class="code-label">python · resnet_block.py</span>
+  <pre><code>import torch, torch.nn as nn
+
+class ResidualBlock(nn.Module):
+    """conv→BN→ReLU→conv→BN，再加上 shortcut，最后一起 ReLU"""
+    def __init__(self, ch_in, ch_out, stride=1):
+        super().__init__()
+        self.conv1 = nn.Conv2d(ch_in, ch_out, 3, stride, padding=1, bias=False)
+        self.bn1   = nn.BatchNorm2d(ch_out)          # BN 自带偏置，conv 可省 bias
+        self.conv2 = nn.Conv2d(ch_out, ch_out, 3, 1, padding=1, bias=False)
+        self.bn2   = nn.BatchNorm2d(ch_out)
+        # 尺寸/通道变化时，捷径用 1×1 卷积对齐形状，否则恒等
+        self.shortcut = nn.Identity()
+        if stride != 1 or ch_in != ch_out:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(ch_in, ch_out, 1, stride, bias=False),
+                nn.BatchNorm2d(ch_out))
+
+    def forward(self, x):
+        out = torch.relu(self.bn1(self.conv1(x)))
+        out = self.bn2(self.conv2(out))
+        return torch.relu(out + self.shortcut(x))   # ← y = F(x) + x，全章的灵魂在这一行
+
+# 验证输出尺寸公式：O = (N + 2P - F)/S + 1
+x = torch.randn(1, 64, 56, 56)
+print(ResidualBlock(64, 64)(x).shape)        # → (1, 64, 56, 56)  尺寸不变
+print(ResidualBlock(64, 128, stride=2)(x).shape)  # → (1, 128, 28, 28) 减半且升通道</code></pre>
+
+  <details class="think">
+    <summary>训练好的 CNN 第一层卷积核可视化出来几乎总是 Gabor 滤波器（各种朝向的边缘/条纹检测器），和哺乳动物初级视皮层 V1 的感受野惊人相似。这说明什么？</summary>
+    <div class="answer">两个互不排斥的解释：①「边缘」是自然图像统计的客观最优基元——任何高效视觉系统（无论碳基硅基）在同样的数据分布下都会收敛到相似的第一层表示，这是任务决定的而非实现决定的（计算神经科学称为「趋同」证据）；②它验证了层级特征假说：复杂识别可以也应该从简单局部模式逐级构建。有趣的延伸：ViT 在大数据上训练后，浅层注意力头也自发学出局部、类卷积的行为——先验没被硬编码时，数据会把它重新发明出来。</div>
+  </details>
+
+  <h2 id="sec9">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch4"></div>
+
+  <div class="chapter-nav">
+    <a href="03-deep-learning.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 3 章 · 深度学习基础</div></a>
+    <a href="05-sequence-models.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 5 章 · 序列模型与注意力的诞生（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "卷积层相对全连接层节省十万倍参数，核心机制是？",
+    opts: [
+      "使用了更小的输入图像",
+      "局部连接（每个输出只看小邻域）+ 权重共享（全图共用一组核权重）",
+      "使用了池化",
+      "使用了更少的层数"
+    ],
+    a: 1,
+    explain: "局部连接把每个神经元的连接数从 15 万降到 9；权重共享让「检测器在哪儿都一样」的知识只学一次，并带来平移等变性。这是「归纳偏置」的教科书案例：用结构编码先验，参数不必重新发现常识。"
+  },
+  {
+    q: "实验室里用 Sobel-X 核处理「渐变带」时输出接近 0，这揭示了边缘检测核的本质是？",
+    opts: [
+      "检测图像的亮度",
+      "检测局部的剧烈变化（空间导数），平滑变化不触发响应",
+      "检测图像的颜色",
+      "检测图像的尺寸"
+    ],
+    a: 1,
+    explain: "Sobel 核左右两列符号相反，本质是离散的偏导数算子：邻域两侧相似则正负抵消输出 0，存在突变才有强响应。卷积核是「模式匹配器」，匹配的是变化结构而非绝对亮度。"
+  },
+  {
+    q: "输入 56×56，经过 3×3 卷积、padding=1、stride=2，输出尺寸是？",
+    opts: ["56×56", "28×28", "27×27", "54×54"],
+    a: 1,
+    explain: "O = ⌊(56+2−3)/2⌋+1 = ⌊55/2⌋+1 = 27+1 = 28。stride=2 的卷积是现代架构的标准下采样手段（取代池化）。这个公式在读任何 CNN 代码时都要随手能算。"
+  },
+  {
+    q: "VGG「两层 3×3 替代一层 5×5」的优势不包括？",
+    opts: [
+      "参数更少（18C² vs 25C²）",
+      "多一次非线性，表达力更强",
+      "感受野相同（都是 5×5）",
+      "训练时梯度一定不会消失"
+    ],
+    a: 3,
+    explain: "前三条正是 VGG 的核心论证。但小核堆深并不解决梯度消失——恰恰相反，深度增加让梯度问题更严重，这正是后来 ResNet 要解决的「深度墙」。"
+  },
+  {
+    q: "ResNet 之前，56 层普通网络的「训练误差」比 20 层还高。这个现象说明问题出在？",
+    opts: [
+      "过拟合，需要更多数据",
+      "优化：梯度下降无法在深层普通网络中找到好解（连恒等映射都学不出来）",
+      "数据标注错误",
+      "学习率太大"
+    ],
+    a: 1,
+    explain: "过拟合的特征是训练误差低、测试误差高；这里训练误差本身就高，是欠优化。理论上深网络可以把多余层学成恒等来追平浅网络，但实际找不到——残差连接通过 y=F(x)+x 把「恒等」变成 F=0 的默认解，专治这个病。"
+  },
+  {
+    q: "残差连接 y = F(x) + x 缓解梯度消失的数学原因是？",
+    opts: [
+      "它减少了参数量",
+      "∂y/∂x = ∂F/∂x + I，单位阵 I 提供了一条不经任何乘法衰减的梯度直通路径",
+      "它让损失函数变成凸函数",
+      "它增大了学习率"
+    ],
+    a: 1,
+    explain: "第 3 章的 δ 递推中梯度逐层乘权重与激活导数而衰减；+I 项让梯度可以「跳过」这些乘法直达浅层。Transformer 每个块的两条残差连接（x=x+attn(x)，x=x+ffn(x)）用的是完全相同的机制——GPT 是一摞残差块。"
+  },
+  {
+    q: "ViT 在小数据集上不如 CNN、大数据集上反超，这个现象的正确解读是？",
+    opts: [
+      "ViT 的代码实现有 bug",
+      "归纳偏置是双刃剑：数据少时先验补偿数据（CNN 赢），数据多时模型可学出超越人工先验的模式（ViT 赢）",
+      "CNN 永远更适合图像",
+      "Transformer 不能处理图像"
+    ],
+    a: 1,
+    explain: "偏差-方差框架的完美案例：卷积先验=高偏差低方差，小数据下稳；ViT 自由度高=低偏差高方差，需要大数据喂饱，但天花板更高。呼应 Sutton《苦涩的教训》：通用方法+规模长期胜过人工先验。"
+  },
+  {
+    q: "CNN 的层级特征（浅层边缘→中层部件→深层物体）能够形成，依赖的机制是？",
+    opts: [
+      "每层使用不同的损失函数",
+      "感受野随深度（卷积堆叠+下采样）逐层扩大，深层神经元组合浅层检测到的简单模式",
+      "深层使用更大的卷积核",
+      "人工为每层指定要学的特征"
+    ],
+    a: 1,
+    explain: "堆叠 3×3 使感受野 3→5→7 递增，池化/stride 下采样进一步加速扩张；深层在更大视野上组合浅层输出，抽象层级自然涌现。没人指定每层学什么——这是端到端学习最深刻的性质，也回应了第 1 章「特征工程自动化」的承诺。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/convolution.js"></script>
+</body>
+</html>

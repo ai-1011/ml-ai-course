@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习进度与错题本 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.pr-card {
+  display: flex; gap: 18px; align-items: center;
+  background: var(--ink-2); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px 22px; margin: 10px 0;
+}
+.pr-card .pr-num { font-family: var(--font-mono); color: var(--paper-dim); min-width: 34px; font-size: 1.1rem; }
+.pr-card .pr-body { flex: 1; }
+.pr-card .pr-title { font-weight: 600; font-size: 0.98rem; }
+.pr-card .pr-title a { color: var(--paper); text-decoration: none; }
+.pr-card .pr-title a:hover { color: var(--signal); }
+.pr-bar {
+  height: 7px; background: var(--ink); border: 1px solid var(--line);
+  border-radius: 4px; margin-top: 9px; overflow: hidden; position: relative;
+}
+.pr-bar .pr-fill { height: 100%; background: var(--signal); transition: width 0.4s; }
+.pr-bar .pr-fill.partial { background: var(--amber); }
+.pr-stats { font-family: var(--font-mono); font-size: 11.5px; color: var(--paper-dim); margin-top: 7px; }
+.pr-wrong { color: var(--red); }
+.pr-score { font-family: var(--font-mono); font-size: 1.25rem; min-width: 72px; text-align: right; }
+.pr-summary {
+  display: flex; gap: 28px; flex-wrap: wrap;
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px 26px; margin: 28px 0;
+}
+.pr-summary .s-item .s-val { font-family: var(--font-display); font-size: 2rem; color: var(--signal); }
+.pr-summary .s-item .s-label { font-family: var(--font-mono); font-size: 11px; color: var(--paper-dim); letter-spacing: 0.08em; }
+</style>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../progress.html" class="lang-switch">EN</a>
+  <a href="progress.html">~/学习进度</a>
+  <a href="index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">progress · 数据来自本浏览器 localStorage，仅存在本机</p>
+  <h1>学习进度<br>与<em>错题本</em></h1>
+
+  <div class="pr-summary" id="pr-summary"></div>
+  <div id="pr-list"></div>
+
+  <div class="note">错题号点击章节标题回到对应页面，重做前可先读该题解析。「重做测验」会同时清除该章错题记录。学习建议：错题集中的章节优先回看正文对应小节，而不是只重做题目。</div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  const CHAPTERS = [
+    { id: 'ch0',  num: '00', title: '序章 · AI 七十年', href: 'chapters/00-history.html' },
+    { id: 'ch1',  num: '01', title: '机器学习入门与核心概念', href: 'chapters/01-ml-foundations.html' },
+    { id: 'ch2',  num: '02', title: '经典机器学习算法', href: 'chapters/02-classical-ml.html' },
+    { id: 'ch3',  num: '03', title: '深度学习基础', href: 'chapters/03-deep-learning.html' },
+    { id: 'ch4',  num: '04', title: 'CNN 与计算机视觉', href: 'chapters/04-cnn-vision.html' },
+    { id: 'ch5',  num: '05', title: '序列模型与注意力的诞生', href: 'chapters/05-sequence-models.html' },
+    { id: 'ch6',  num: '06', title: 'Transformer 架构深度解析', href: 'chapters/06-transformer.html' },
+    { id: 'ch7',  num: '07', title: 'LLM I：预训练', href: 'chapters/07-llm-pretraining.html' },
+    { id: 'ch8',  num: '08', title: 'LLM II：对齐与微调', href: 'chapters/08-llm-alignment.html' },
+    { id: 'ch9',  num: '09', title: 'LLM 推理与部署', href: 'chapters/09-llm-inference.html' },
+    { id: 'ch10', num: '10', title: 'RAG 与向量检索', href: 'chapters/10-rag.html' },
+    { id: 'ch11', num: '11', title: 'Agentic AI 系统设计', href: 'chapters/11-agentic-ai.html' },
+    { id: 'ch12', num: '12', title: '多模态与前沿', href: 'chapters/12-frontier.html' },
+    { id: 'ch13', num: '13', title: '实战 · 小模型后训练', href: 'chapters/13-finetune-in-practice.html' },
+  ];
+  const TOTALS = { ch0: 6, ch1: 8, ch2: 8, ch3: 8, ch4: 8, ch5: 8, ch6: 10, ch7: 9, ch8: 9, ch9: 9, ch10: 9, ch11: 13, ch12: 9, ch13: 8 };
+
+  let sumDone = 0, sumTotal = 0, sumCorrect = 0, chaptersStarted = 0, chaptersComplete = 0;
+  const list = document.getElementById('pr-list');
+
+  CHAPTERS.forEach(ch => {
+    const total = TOTALS[ch.id];
+    sumTotal += total;
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem(`mlcourse-quiz-${ch.id}-meta`) || 'null'); } catch (e) {}
+    // 旧数据兼容：只有答案没有 meta 时显示进度、提示重做获取错题
+    let answersOnly = 0;
+    if (!meta) {
+      try { answersOnly = Object.keys(JSON.parse(localStorage.getItem(`mlcourse-quiz-${ch.id}`) || '{}')).length; } catch (e) {}
+    }
+    const done = meta ? meta.done : answersOnly;
+    const correct = meta ? meta.correct : null;
+    const wrong = meta ? meta.wrong : [];
+    if (done > 0) chaptersStarted++;
+    if (done >= total) chaptersComplete++;
+    sumDone += done;
+    if (correct !== null) sumCorrect += correct;
+
+    const pct = Math.round(done / total * 100);
+    const full = done >= total;
+    let stats;
+    if (!done) stats = '<span style="opacity:0.5">未开始</span>';
+    else if (correct === null) stats = `已答 ${done}/${total}（旧记录无错题数据，重做可生成错题本）`;
+    else if (wrong.length) stats = `已答 ${done}/${total} · 答对 ${correct} · <span class="pr-wrong">错题：Q${wrong.join('、Q')}</span>`;
+    else stats = `已答 ${done}/${total} · 全部答对 🏆`;
+
+    list.insertAdjacentHTML('beforeend', `
+      <div class="pr-card">
+        <div class="pr-num">${ch.num}</div>
+        <div class="pr-body">
+          <div class="pr-title"><a href="${ch.href}">${ch.title}</a></div>
+          <div class="pr-bar"><div class="pr-fill ${full ? '' : 'partial'}" style="width:${pct}%"></div></div>
+          <div class="pr-stats">${stats}</div>
+        </div>
+        <div class="pr-score" style="color:${!done ? 'var(--paper-dim)' : full && !wrong.length && correct !== null ? 'var(--signal)' : 'var(--amber)'}">
+          ${correct !== null && done ? Math.round(correct / total * 100) + '%' : done ? pct + '%' : '—'}
+        </div>
+      </div>`);
+  });
+
+  document.getElementById('pr-summary').innerHTML = `
+    <div class="s-item"><div class="s-val">${chaptersComplete}/${CHAPTERS.length}</div><div class="s-label">章节测验完成</div></div>
+    <div class="s-item"><div class="s-val">${sumDone}/${sumTotal}</div><div class="s-label">累计答题</div></div>
+    <div class="s-item"><div class="s-val">${sumDone ? Math.round(sumCorrect / sumDone * 100) + '%' : '—'}</div><div class="s-label">总体正确率</div></div>
+    <div class="s-item"><div class="s-val">${chaptersStarted}</div><div class="s-label">已开始章节</div></div>`;
+})();
+</script>
+</body>
+</html>

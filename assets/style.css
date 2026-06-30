@@ -74,6 +74,11 @@ body::after {
 }
 .topbar a { color: var(--paper-dim); text-decoration: none; letter-spacing: 0.02em; }
 .topbar a:hover { color: var(--signal); }
+.topbar a.lang-switch {
+  border: 1px solid var(--line); border-radius: 5px; padding: 1px 8px;
+  color: var(--paper); letter-spacing: 0.06em;
+}
+.topbar a.lang-switch:hover { border-color: var(--signal); color: var(--signal); }
 .topbar .brand { color: var(--signal); font-weight: 500; }
 .topbar .brand::before { content: "❯ "; color: var(--paper-dim); }
 .topbar .brand::after {

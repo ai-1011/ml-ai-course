@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 9 章 · LLM 推理与部署 — 潜空间实验室</title>
+<title>Chapter 9 · LLM Inference & Deployment — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -18,240 +18,241 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="../progress.html">~/学习进度</a>
-  <a href="../index.html">~/课程主页</a>
+  <a href="../zh/chapters/09-llm-inference.html" class="lang-switch">中文</a>
+  <a href="../progress.html">~/progress</a>
+  <a href="../index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">chapter 09 / llm-inference · 预计学习时间 120-150 分钟</p>
-  <h1>LLM 推理与部署<br>每个 token 都是<em>钱</em></h1>
+  <p class="subtitle" style="margin-top:48px">chapter 09 / llm-inference · estimated study time 120-150 min</p>
+  <h1>LLM Inference & Deployment<br>Every token is <em>money</em></h1>
 
   <div class="audio-card bbox">
     <span class="a-icon">🎙️</span>
     <div>
-      <div class="a-label">AUDIO // 本章语音导读</div>
+      <div class="a-label">AUDIO // Chapter audio guide</div>
       <audio controls preload="none" src="../audio/09-intro.m4a"></audio>
     </div>
   </div>
 
   <div class="toc">
-    <div class="toc-title">本章目录</div>
+    <div class="toc-title">Chapter contents</div>
     <ol>
-      <li><a href="#sec1">两种截然不同的阶段：Prefill 与 Decode</a></li>
-      <li><a href="#sec2">KV Cache：用显存买时间</a></li>
-      <li><a href="#sec3">交互实验室 ①：KV Cache 显存计算器</a></li>
-      <li><a href="#sec4">省 KV 的三代方案：MQA → GQA → MLA</a></li>
-      <li><a href="#sec5">vLLM：把操作系统的智慧搬进显存</a></li>
-      <li><a href="#sec6">量化：精度换吞吐的谱系</a></li>
-      <li><a href="#sec7">推测解码：免费的加速</a></li>
-      <li><a href="#sec8">采样全家桶：温度的第四次登场</a></li>
-      <li><a href="#sec9">成本工程：把推理账算到产品里</a></li>
-      <li><a href="#sec10">交互实验室 ②：产品推理成本估算器</a></li>
-      <li><a href="#sec11">章节测验</a></li>
+      <li><a href="#sec1">Two radically different phases: Prefill and Decode</a></li>
+      <li><a href="#sec2">KV Cache: buying time with VRAM</a></li>
+      <li><a href="#sec3">Interactive Lab ①: KV Cache VRAM calculator</a></li>
+      <li><a href="#sec4">Three generations of KV savings: MQA → GQA → MLA</a></li>
+      <li><a href="#sec5">vLLM: bringing the wisdom of operating systems into VRAM</a></li>
+      <li><a href="#sec6">Quantization: the spectrum of trading precision for throughput</a></li>
+      <li><a href="#sec7">Speculative decoding: free acceleration</a></li>
+      <li><a href="#sec8">The sampling toolkit: temperature's fourth appearance</a></li>
+      <li><a href="#sec9">Cost engineering: putting the inference bill into the product</a></li>
+      <li><a href="#sec10">Interactive Lab ②: product inference cost estimator</a></li>
+      <li><a href="#sec11">Chapter quiz</a></li>
     </ol>
   </div>
 
-  <h2 id="sec1">两种截然不同的阶段：Prefill 与 Decode</h2>
-  <p>第 6 章埋的雷正式爆炸：训练可以全句并行，<strong>生成必须逐 token 串行</strong>。一次推理实际包含两个性格完全相反的阶段：</p>
+  <h2 id="sec1">Two radically different phases: Prefill and Decode</h2>
+  <p>The mine planted in Chapter 6 now officially explodes: training can run in parallel over an entire sentence, but <strong>generation must proceed token by token, serially</strong>. A single inference actually contains two phases with completely opposite personalities:</p>
   <table>
-    <tr><th></th><th>Prefill（读 prompt）</th><th>Decode（逐 token 生成）</th></tr>
-    <tr><td>计算形态</td><td>整个 prompt 一次矩阵乘并行处理</td><td>每步只算 1 个 token</td></tr>
-    <tr><td>瓶颈</td><td><strong>计算密集</strong>（吃满 GPU 算力）</td><td><strong>内存带宽密集</strong>：每生成 1 个 token，要把全部权重从显存搬进计算单元一遍</td></tr>
-    <tr><td>用户感知</td><td>首 token 延迟（TTFT）</td><td>生成速度（tokens/s）</td></tr>
+    <tr><th></th><th>Prefill (reading the prompt)</th><th>Decode (generating token by token)</th></tr>
+    <tr><td>Compute pattern</td><td>The entire prompt processed in parallel in one matrix multiply</td><td>Each step computes only 1 token</td></tr>
+    <tr><td>Bottleneck</td><td><strong>Compute-bound</strong> (saturates GPU compute)</td><td><strong>Memory-bandwidth-bound</strong>: every token generated requires hauling all the weights from VRAM into the compute units once</td></tr>
+    <tr><td>User perception</td><td>Time to first token (TTFT)</td><td>Generation speed (tokens/s)</td></tr>
   </table>
-  <p>Decode 的带宽天花板可以直接心算：<strong>tokens/s ≈ 显存带宽 ÷ 模型字节数</strong>。H100（3.35TB/s）跑 bf16 的 70B（140GB）：单流上限 ≈ 24 tokens/s——再贵的卡也突破不了物理。这个 roofline 直觉解释了本章一半的技术：量化（把模型字节变小）、批处理（一次搬权重服务多个请求）、推测解码（一次搬权重验证多个 token），全是在跟「搬运权重」这件事搏斗。</p>
+  <p>Decode's bandwidth ceiling can be computed in your head directly: <strong>tokens/s ≈ VRAM bandwidth ÷ model bytes</strong>. An H100 (3.35TB/s) running a bf16 70B (140GB): single-stream ceiling ≈ 24 tokens/s—no card, however expensive, can break physics. This roofline intuition explains half the techniques in this chapter: quantization (making the model bytes smaller), batching (hauling the weights once to serve multiple requests), speculative decoding (hauling the weights once to verify multiple tokens)—all of them wrestle with the single act of "hauling the weights."</p>
 
-  <h2 id="sec2">KV Cache：用显存买时间</h2>
-  <p>朴素生成每出一个新 token 都要把全部历史重算一遍注意力——$O(n^2)$ 复杂度变成生成全程 $O(n^3)$，不可接受。观察：因果掩码下，<strong>历史 token 的 K 和 V 永远不变</strong>（它们只依赖自己之前的内容）。那就存下来：每生成一个 token，只算它自己的 q/k/v，新 k/v 追加进缓存，注意力直接查缓存。每 token 的 KV 占用有个必背公式：</p>
-  $$\text{KV bytes/token} = \underbrace{2}_{K和V} \times L \times n_{kv} \times d_{head} \times \underbrace{2}_{bf16}$$
-  <p>LLaMA-3 8B（$L{=}32, n_{kv}{=}8, d_{head}{=}128$）：128KB/token —— 8K 上下文一条序列就是 <strong>1GB</strong>，128K 上下文是 16GB（比模型权重还大）。<strong>长上下文的真实成本不在算力在显存</strong>，且它随 batch 线性增长——这就是「并发数」成为推理服务核心参数的原因。</p>
+  <h2 id="sec2">KV Cache: buying time with VRAM</h2>
+  <p>Naive generation recomputes attention over the entire history for every new token—turning $O(n^2)$ complexity into $O(n^3)$ over the whole generation, which is unacceptable. Observation: under a causal mask, <strong>the K and V of historical tokens never change</strong> (they depend only on the content before themselves). So store them: each time a token is generated, compute only its own q/k/v, append the new k/v to the cache, and have attention query the cache directly. The KV footprint per token has a must-memorize formula:</p>
+  $$\text{KV bytes/token} = \underbrace{2}_{K\text{ and }V} \times L \times n_{kv} \times d_{head} \times \underbrace{2}_{bf16}$$
+  <p>LLaMA-3 8B ($L{=}32, n_{kv}{=}8, d_{head}{=}128$): 128KB/token—a single sequence at 8K context is <strong>1GB</strong>, and at 128K context it is 16GB (larger than the model weights). <strong>The real cost of long context lies not in compute but in VRAM</strong>, and it grows linearly with batch size—this is why "concurrency" became a core parameter of inference serving.</p>
 
-  <h2 id="sec3">交互实验室 ①：KV Cache 显存计算器</h2>
-  <p><strong>必做实验：① 8B + 128K 上下文</strong>——KV 比权重还大；<strong>② 切到 GPT-3 风格 MHA</strong>——96 个 KV 头不共享的恐怖账单，秒懂为什么 GQA 成为标配；<strong>③ 切到 DeepSeek MLA</strong>——同等上下文 KV 缩一个数量级，这就是它能便宜服务长上下文的硬件原因。</p>
+  <h2 id="sec3">Interactive Lab ①: KV Cache VRAM calculator</h2>
+  <p><strong>Must-do experiments: ① 8B + 128K context</strong>—the KV is larger than the weights; <strong>② switch to GPT-3-style MHA</strong>—the horrifying bill of 96 unshared KV heads makes it instantly obvious why GQA became standard; <strong>③ switch to DeepSeek MLA</strong>—at the same context the KV shrinks by an order of magnitude, which is the hardware reason it can serve long context cheaply.</p>
 
   <div class="playground bbox">
     <h4>kv-cache.calculator</h4>
-    <p class="pg-hint">公式：2 × L × n_kv × d_head × 2字节 × 上下文 × 并发 · 判定含权重粗估</p>
+    <p class="pg-hint">Formula: 2 × L × n_kv × d_head × 2 bytes × context × concurrency · verdict includes a rough estimate with weights</p>
     <div id="kv-lab"></div>
   </div>
 
-  <h2 id="sec4">省 KV 的三代方案：MQA → GQA → MLA</h2>
+  <h2 id="sec4">Three generations of KV savings: MQA → GQA → MLA</h2>
   <ul>
-    <li><strong>MQA</strong>：所有 query 头共享 1 组 KV——省 32 倍，但质量有损。</li>
-    <li><strong>GQA</strong>（主流标配）：折中——每 4-8 个 query 头共享一组 KV（LLaMA-3：32 个 Q 头共享 8 组 KV），质量几乎无损，KV 省 4 倍。</li>
-    <li><strong>MLA</strong>（DeepSeek）：不减少头数，而是把所有头的 KV <strong>低秩压缩</strong>成一个每层 ~576 维的潜向量存储，用时再投影展开——KV 占用降一个数量级，质量反而持平 MHA。第 8 章 LoRA 的低秩思想在 KV cache 上的再现。</li>
+    <li><strong>MQA</strong>: all query heads share 1 set of KV—saves 32×, but with a quality loss.</li>
+    <li><strong>GQA</strong> (the mainstream standard): a compromise—every 4-8 query heads share one set of KV (LLaMA-3: 32 Q heads share 8 sets of KV), nearly lossless in quality, with a 4× KV saving.</li>
+    <li><strong>MLA</strong> (DeepSeek): does not reduce the number of heads, but instead <strong>low-rank compresses</strong> the KV of all heads into a per-layer latent vector of ~576 dimensions for storage, projecting it back out when needed—the KV footprint drops by an order of magnitude, while quality actually matches MHA. This is the low-rank idea of LoRA from Chapter 8 reappearing on the KV cache.</li>
   </ul>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 01</span>
     <div class="video-frame" data-yt="0VLAoVGf_74"></div>
     <div class="video-meta">
-      <div class="v-title">How DeepSeek Rewrote the Transformer [MLA]（DeepSeek 如何重写 Transformer）</div>
+      <div class="v-title">How DeepSeek Rewrote the Transformer [MLA]</div>
       <div class="v-author">Welch Labs <span class="v-duration">18:09</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南 · 本章 §1-§4 的最佳影像版</summary>
+      <summary>Viewing guide · the best video version of this chapter's §1-§4</summary>
       <ul>
-        <li><span class="ts">02:30</span> KV cache 为什么存在、占多大——§2 公式的动画推演。</li>
-        <li><span class="ts">07:00</span> MQA/GQA 的取舍。</li>
-        <li><span class="ts">10:30</span> MLA 低秩压缩的几何直觉 + 与 RoPE 兼容的工程细节——生成速度 6 倍于朴素 Transformer 的来源。</li>
+        <li><span class="ts">02:30</span> Why the KV cache exists and how large it is—an animated derivation of the §2 formula.</li>
+        <li><span class="ts">07:00</span> The trade-offs of MQA/GQA.</li>
+        <li><span class="ts">10:30</span> The geometric intuition of MLA's low-rank compression + the engineering details of RoPE compatibility—the source of generation speed 6× that of a naive Transformer.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec5">vLLM：把操作系统的智慧搬进显存</h2>
-  <p>2023 年前的推理服务有个隐蔽浪费：KV cache 按「最大可能长度」预分配连续显存，实际只用一小段——<strong>显存利用率常常不到 40%</strong>。vLLM 的 <strong>PagedAttention</strong> 把操作系统虚拟内存那套搬了过来：KV 切成固定大小的块（如 16 token/块），逻辑连续、物理分散，按需分配。配上 <strong>continuous batching</strong>（不等整批完成，谁的序列结束立刻换新请求进来，GPU 永不空转），吞吐量提升 2-4 倍。今天 vLLM/SGLang 是开源推理服务的事实标准——「跑个模型」和「高效服务模型」之间隔着一整门系统工程。</p>
+  <h2 id="sec5">vLLM: bringing the wisdom of operating systems into VRAM</h2>
+  <p>Inference serving before 2023 had a hidden waste: the KV cache was pre-allocated as contiguous VRAM at the "maximum possible length," while only a small portion was actually used—<strong>VRAM utilization was often below 40%</strong>. vLLM's <strong>PagedAttention</strong> brought over the whole approach of OS virtual memory: the KV is split into fixed-size blocks (e.g., 16 tokens/block), logically contiguous but physically scattered, allocated on demand. Combined with <strong>continuous batching</strong> (instead of waiting for an entire batch to finish, whenever a sequence ends a new request is swapped in immediately, so the GPU never sits idle), throughput improves 2-4×. Today vLLM/SGLang are the de facto standard for open-source inference serving—between "running a model" and "efficiently serving a model" lies an entire discipline of systems engineering.</p>
 
-  <h2 id="sec6">量化：精度换吞吐的谱系</h2>
-  <p>Roofline 说了：decode 速度 ≈ 带宽÷模型字节。<strong>把字节砍半，速度近似翻倍，显存减半</strong>——量化是推理最划算的杠杆：</p>
+  <h2 id="sec6">Quantization: the spectrum of trading precision for throughput</h2>
+  <p>The roofline already said it: decode speed ≈ bandwidth ÷ model bytes. <strong>Halve the bytes and speed roughly doubles while VRAM halves</strong>—quantization is inference's most cost-effective lever:</p>
   <table>
-    <tr><th>方案</th><th>位宽</th><th>要点</th></tr>
-    <tr><td>bf16</td><td>16</td><td>基线</td></tr>
-    <tr><td>FP8</td><td>8</td><td>H100 原生支持，训练推理通吃，几乎无损——前沿实验室新默认</td></tr>
-    <tr><td>INT8 (LLM.int8)</td><td>8</td><td>逐通道缩放+离群值分离（LLM 激活有少数巨大离群维度，整列保留 fp16）</td></tr>
-    <tr><td>GPTQ / AWQ</td><td>4</td><td>训练后权重量化：GPTQ 逐层最小化二阶误差；AWQ 按激活幅度保护重要权重。~1% 损失换 4 倍压缩</td></tr>
-    <tr><td>KV cache 量化</td><td>8/4</td><td>权重之外的第二战场——长上下文场景收益巨大（直接砍 §2 的账单）</td></tr>
+    <tr><th>Scheme</th><th>Bit width</th><th>Key points</th></tr>
+    <tr><td>bf16</td><td>16</td><td>Baseline</td></tr>
+    <tr><td>FP8</td><td>8</td><td>Natively supported on H100, works for both training and inference, nearly lossless—the new default at frontier labs</td></tr>
+    <tr><td>INT8 (LLM.int8)</td><td>8</td><td>Per-channel scaling + outlier separation (LLM activations have a few enormous outlier dimensions; those whole columns are kept in fp16)</td></tr>
+    <tr><td>GPTQ / AWQ</td><td>4</td><td>Post-training weight quantization: GPTQ minimizes second-order error layer by layer; AWQ protects important weights according to activation magnitude. ~1% loss for 4× compression</td></tr>
+    <tr><td>KV cache quantization</td><td>8/4</td><td>The second battlefield beyond weights—huge gains in long-context scenarios (directly cuts the bill from §2)</td></tr>
   </table>
-  <p>经验法则：<strong>权重 4 bit 是质量悬崖前的最后一站</strong>（3 bit 以下显著掉点）；参数多+量化狠 通常优于 参数少+全精度（70B-int4 ≳ 13B-bf16）。</p>
+  <p>Rule of thumb: <strong>4-bit weights are the last stop before the quality cliff</strong> (below 3 bits the quality drops noticeably); more parameters + aggressive quantization usually beats fewer parameters + full precision (70B-int4 ≳ 13B-bf16).</p>
 
-  <h2 id="sec7">推测解码：免费的加速</h2>
-  <p>Decode 是带宽瓶颈 → GPU 计算单元大量空闲 → 能不能「一次搬权重，验证多个 token」？推测解码：<strong>小草稿模型快速猜 k 个 token，大模型一次前向并行验证</strong>。关键是它<strong>数学上无损</strong>：对每个猜测 token，以 $\min(1, p_{target}/p_{draft})$ 接受，拒绝处从修正分布重采样——可以证明最终输出分布与大模型独自采样<strong>完全相同</strong>。草稿对了赚 k 倍速度，错了只浪费一点空闲算力。典型加速 2-3 倍，尤其在代码这类「下一个 token 常常很确定」的领域。变体：自起草（Medusa/EAGLE 给大模型加轻量预测头）、n-gram 匹配（prompt 里抄答案）。</p>
+  <h2 id="sec7">Speculative decoding: free acceleration</h2>
+  <p>Decode is bandwidth-bound → the GPU compute units sit largely idle → could we "haul the weights once and verify multiple tokens"? Speculative decoding: <strong>a small draft model quickly guesses k tokens, and the large model verifies them in parallel in one forward pass</strong>. The key is that it is <strong>mathematically lossless</strong>: each guessed token is accepted with probability $\min(1, p_{target}/p_{draft})$, and at a rejection point it resamples from the corrected distribution—it can be proven that the final output distribution is <strong>exactly identical</strong> to that of the large model sampling on its own. If the draft is right you gain k× speed; if it is wrong you only waste a little idle compute. Typical speedup is 2-3×, especially in domains like code where "the next token is often quite certain." Variants: self-drafting (Medusa/EAGLE add lightweight prediction heads to the large model), n-gram matching (copying the answer from the prompt).</p>
 
-  <h2 id="sec8">采样全家桶：温度的第四次登场</h2>
-  <p>模型给出下一 token 分布后，怎么选？<strong>Greedy（永远取最大）会陷入重复循环</strong>（「我觉得我觉得我觉得」——高概率短语互相强化）。实用组合拳：</p>
+  <h2 id="sec8">The sampling toolkit: temperature's fourth appearance</h2>
+  <p>Once the model gives the next-token distribution, how do you choose? <strong>Greedy (always take the maximum) gets trapped in repetition loops</strong> ("I think I think I think"—high-probability phrases reinforcing each other). The practical combo:</p>
   <ul>
-    <li><strong>Temperature</strong>（第 2/5/6 章后第四次登场，这次是生产配置）：logits 除以 $T$。代码/抽取用 0-0.3，对话 0.7，创意 1.0+。</li>
-    <li><strong>Top-p（核采样）</strong>：只在累积概率 p（如 0.9）的最小集合内采样——按分布形状自适应截断尾部垃圾。</li>
-    <li><strong>Top-k / Min-p</strong>：保留前 k 个 / 砍掉低于最大概率 p% 的——min-p 在高温下更稳，开源社区新宠。</li>
-    <li><strong>频率/存在惩罚</strong>：对已出现 token 降 logit，治复读机。</li>
+    <li><strong>Temperature</strong> (its fourth appearance after Chapters 2/5/6, this time as a production setting): divide the logits by $T$. Use 0-0.3 for code/extraction, 0.7 for dialogue, 1.0+ for creativity.</li>
+    <li><strong>Top-p (nucleus sampling)</strong>: sample only within the smallest set whose cumulative probability is p (e.g., 0.9)—adaptively truncating the tail garbage according to the shape of the distribution.</li>
+    <li><strong>Top-k / Min-p</strong>: keep the top k / cut everything below p% of the maximum probability—min-p is more stable at high temperatures and is the open-source community's new favorite.</li>
+    <li><strong>Frequency/presence penalties</strong>: lower the logit of already-appeared tokens, curing the parrot.</li>
   </ul>
 
-  <h2 id="sec9">成本工程：把推理账算到产品里</h2>
-  <p>规模化产品里，模型选型本质是单位经济学。三个杠杆按优先级：</p>
+  <h2 id="sec9">Cost engineering: putting the inference bill into the product</h2>
+  <p>In a scaled product, model selection is essentially unit economics. Three levers, in order of priority:</p>
   <ol>
-    <li><strong>Prompt caching（最容易被低估）</strong>：API 对命中缓存的输入 token 收 10-25% 价格。机制：请求间共享的<strong>前缀</strong>（system prompt、模板、few-shot 例子）的 KV cache 直接复用（§2 的 KV 不用重算=不用重新收费）。关键工程认知：<strong>真实应用的命中率远高于 benchmark 测算</strong>——尤其是 remix/模板类场景，海量请求的输入几乎相同（同一模板+同一素材库），命中率 80-90% 不稀奇。设计提示词时把<strong>固定部分置前、可变部分置后</strong>，是免费拿折扣的结构纪律。</li>
-    <li><strong>用量漏斗设计</strong>：内容型产品的生成成本由漏斗决定——<strong>消费:remix:PGC ≈ 1 : 1/100 : 1/1000</strong> 量级时，绝大多数 DAU 只读现成内容（零生成成本），只有创作行为才烧 token。「先消费后创作」的产品结构本身就是成本控制。在下面的估算器里拖一拖 remix 率，感受漏斗每收紧一档对账单的影响。</li>
-    <li><strong>模型分层</strong>：高频、窄域、格式化的功能（你的像素画 JSON！）下沉到 flash 级 API 或自训小模型（第 8 章 SFT 闭环）；低频、开放域、高价值的留给旗舰模型。「每个请求都打旗舰模型」是创业公司最常见的烧钱姿势。</li>
+    <li><strong>Prompt caching (the most easily underestimated)</strong>: APIs charge 10-25% of the price for cache-hit input tokens. The mechanism: the KV cache of the <strong>prefix</strong> shared across requests (system prompt, template, few-shot examples) is reused directly (the §2 KV does not need recomputing = does not need to be re-charged). The key engineering insight: <strong>real applications have a hit rate far higher than benchmark estimates</strong>—especially in remix/template-type scenarios, where huge volumes of requests have nearly identical inputs (same template + same asset library), and an 80-90% hit rate is not rare. When designing prompts, putting the <strong>fixed part first and the variable part last</strong> is the structural discipline of getting a free discount.</li>
+    <li><strong>Usage funnel design</strong>: the generation cost of a content product is determined by the funnel—when <strong>consumption : remix : PGC ≈ 1 : 1/100 : 1/1000</strong> in magnitude, the vast majority of DAUs only read ready-made content (zero generation cost), and only creative actions burn tokens. A product structure of "consume first, create later" is itself cost control. Drag the remix rate around in the estimator below to feel the impact on the bill of tightening the funnel by one notch each time.</li>
+    <li><strong>Model tiering</strong>: high-frequency, narrow-domain, formatted functions (your pixel-art JSON!) get pushed down to flash-tier APIs or self-trained small models (the Chapter 8 SFT loop); low-frequency, open-domain, high-value ones are left to the flagship model. "Hitting the flagship model on every request" is the most common money-burning posture of startups.</li>
   </ol>
 
-  <h2 id="sec10">交互实验室 ②：产品推理成本估算器</h2>
-  <p><strong>必做实验：① 默认参数</strong>（10 万 DAU、remix 1/100、PGC 1/1000、缓存命中 70%）下对比三档模型的月账单；<strong>② 把缓存命中拉到 0 再拉到 95%</strong>——理解为什么「输入结构设计」值钱；<strong>③ remix 率从 1/100 拉到 1/10</strong>（产品爆了，人人都在创作）——看旗舰模型账单的失控曲线，以及自托管小模型为什么在高频场景是数量级的差异。</p>
+  <h2 id="sec10">Interactive Lab ②: product inference cost estimator</h2>
+  <p><strong>Must-do experiments: ① default parameters</strong> (100,000 DAU, remix 1/100, PGC 1/1000, cache hit 70%) and compare the monthly bills of the three model tiers; <strong>② pull the cache hit to 0 and then to 95%</strong>—understand why "input structure design" is valuable; <strong>③ pull the remix rate from 1/100 to 1/10</strong> (the product blows up and everyone is creating)—watch the flagship model's bill spiral out of control, and why self-hosted small models are an order-of-magnitude difference in high-frequency scenarios.</p>
 
   <div class="playground bbox">
     <h4>inference-cost.estimator</h4>
-    <p class="pg-hint">月成本 = 30 × 日生成数 × (未命中输入×原价 + 命中输入×缓存价 + 输出×输出价) · 滑块均可拖</p>
+    <p class="pg-hint">Monthly cost = 30 × daily generations × (missed input × base price + hit input × cache price + output × output price) · all sliders draggable</p>
     <div id="cost-lab"></div>
   </div>
 
   <details class="think">
-    <summary>为什么 API 定价输出 token 通常是输入的 4-5 倍？用本章的 prefill/decode 框架解释。</summary>
-    <div class="answer">输入在 prefill 阶段处理：全部 token 一次并行矩阵乘，计算密集、GPU 利用率高、单 token 摊薄成本低。输出在 decode 阶段产生：每 token 都要完整搬一遍权重（带宽瓶颈、利用率低），还要为它维护 KV cache 与批调度。成本结构差异直接写进了价签。同理可解释：为什么 prompt caching 折扣能给到 75-90%（缓存命中连 prefill 都省了，只剩存储成本）；为什么「长输入短输出」的任务（如分类、抽取）单位成本远低于「短输入长输出」（如写作）。</div>
+    <summary>Why is the output token in API pricing usually 4-5× the input? Explain using this chapter's prefill/decode framework.</summary>
+    <div class="answer">Input is processed in the prefill phase: all tokens in one parallel matrix multiply, compute-intensive, with high GPU utilization and a low amortized per-token cost. Output is produced in the decode phase: every token requires hauling the entire set of weights once (bandwidth-bound, low utilization), plus maintaining the KV cache and batch scheduling for it. This cost-structure difference is written directly into the price tag. The same logic explains: why prompt caching discounts can reach 75-90% (a cache hit saves even the prefill, leaving only storage cost); and why "long input, short output" tasks (such as classification and extraction) have a far lower unit cost than "short input, long output" (such as writing).</div>
   </details>
 
-  <h2 id="sec11">章节测验</h2>
+  <h2 id="sec11">Chapter quiz</h2>
   <div class="quiz" data-quiz-id="ch9"></div>
 
   <div class="chapter-nav">
-    <a href="08-llm-alignment.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 8 章 · 对齐与微调</div></a>
-    <a href="10-rag.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 10 章 · RAG 与向量检索（迭代中…）</div></a>
+    <a href="08-llm-alignment.html"><div class="nav-label">◀ PREV</div><div class="nav-title">Chapter 8 · Alignment & Fine-tuning</div></a>
+    <a href="10-rag.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">Chapter 10 · RAG & Vector Retrieval (in progress…)</div></a>
   </div>
 </div>
 
 <script>
 window.QUIZ_DATA = [
   {
-    q: "Decode 阶段的速度天花板由什么决定？",
+    q: "What determines the speed ceiling of the Decode phase?",
     opts: [
-      "GPU 的峰值 FLOPs",
-      "显存带宽 ÷ 模型字节数——每生成一个 token 都要把全部权重从显存搬运一遍",
-      "CPU 主频",
-      "网络延迟"
+      "The GPU's peak FLOPs",
+      "VRAM bandwidth ÷ model bytes—every token generated requires hauling all the weights from VRAM once",
+      "The CPU clock speed",
+      "Network latency"
     ],
     a: 1,
-    explain: "Decode 每步只算 1 个 token，算术强度极低，瓶颈在搬权重不在算。H100 3.35TB/s ÷ 140GB(70B bf16) ≈ 24 tok/s 单流上限。量化/批处理/推测解码全是对这个瓶颈的不同攻击角度。"
+    explain: "Decode computes only 1 token per step, with extremely low arithmetic intensity; the bottleneck is hauling weights, not computing. H100 3.35TB/s ÷ 140GB (70B bf16) ≈ 24 tok/s single-stream ceiling. Quantization/batching/speculative decoding are all different angles of attack on this bottleneck."
   },
   {
-    q: "KV cache 能成立的根本前提是？",
+    q: "What is the fundamental premise that makes the KV cache work?",
     opts: [
-      "显存足够大",
-      "因果掩码下历史 token 的 K/V 只依赖其之前内容，生成新 token 时永远不变，可以缓存复用",
-      "注意力头数固定",
-      "模型是量化过的"
+      "The VRAM is large enough",
+      "Under a causal mask, the K/V of historical tokens depend only on their preceding content and never change when generating a new token, so they can be cached and reused",
+      "The number of attention heads is fixed",
+      "The model has been quantized"
     ],
     a: 1,
-    explain: "如果是双向注意力（BERT 式），新 token 会改变所有历史表示，没法缓存。因果性既是生成式模型的约束，也是它能高效推理的恩赐。代价：KV 显存随上下文×并发线性增长。"
+    explain: "With bidirectional attention (BERT-style), a new token would change all historical representations, making caching impossible. Causality is both a constraint of generative models and the gift that lets them infer efficiently. The price: KV VRAM grows linearly with context × concurrency."
   },
   {
-    q: "LLaMA-3 8B 每 token KV 占 128KB，128K 上下文单条序列的 KV 是？",
+    q: "LLaMA-3 8B uses 128KB of KV per token; what is the KV of a single sequence at 128K context?",
     opts: ["1.6GB", "16GB", "160MB", "160GB"],
     a: 1,
-    explain: "128KB × 131072 ≈ 16GB——比 8B 模型权重（16GB bf16）还大。长上下文的真实瓶颈在显存不在算力，这也是 GQA/MLA/KV量化整条技术线存在的理由。"
+    explain: "128KB × 131072 ≈ 16GB—larger than the 8B model's weights (16GB bf16). The real bottleneck of long context lies in VRAM, not compute, which is also the reason the whole GQA/MLA/KV-quantization line of technology exists."
   },
   {
-    q: "MLA 与 GQA 省 KV 的思路区别是？",
+    q: "What is the difference in approach between MLA and GQA for saving KV?",
     opts: [
-      "MLA 减少层数，GQA 减少头数",
-      "GQA 让多个 query 头共享 KV 头（减数量）；MLA 把所有头的 KV 低秩压缩成每层一个小潜向量（减维度），质量持平 MHA",
-      "两者完全相同",
-      "MLA 只是 GQA 的商业名称"
+      "MLA reduces the number of layers, GQA reduces the number of heads",
+      "GQA has multiple query heads share KV heads (reducing count); MLA low-rank compresses the KV of all heads into one small per-layer latent vector (reducing dimension), with quality matching MHA",
+      "The two are completely identical",
+      "MLA is just the commercial name for GQA"
     ],
     a: 1,
-    explain: "GQA 是「少存几份」，MLA 是「压缩后存」——低秩思想（同 LoRA）用在 KV 上，省一个数量级且不掉质量。这是 DeepSeek 能低价服务长上下文的硬件根源（视频详解）。"
+    explain: "GQA is \"store fewer copies,\" MLA is \"compress then store\"—the low-rank idea (same as LoRA) applied to KV, saving an order of magnitude without quality loss. This is the hardware root of why DeepSeek can serve long context cheaply (explained in detail in the video)."
   },
   {
-    q: "PagedAttention 解决的核心浪费是？",
+    q: "What core waste does PagedAttention solve?",
     opts: [
-      "注意力计算太慢",
-      "KV cache 按最大长度预分配连续显存，实际利用率常不到 40%——分页按需分配，如同操作系统虚拟内存",
-      "权重加载太慢",
-      "tokenizer 效率低"
+      "Attention computation being too slow",
+      "The KV cache pre-allocating contiguous VRAM by maximum length, with actual utilization often below 40%—paging allocates on demand, like OS virtual memory",
+      "Weight loading being too slow",
+      "Low tokenizer efficiency"
     ],
     a: 1,
-    explain: "传统分配方式下碎片+预留浪费过半显存=过半并发能力。vLLM 把 KV 切成固定块、逻辑连续物理分散，配合 continuous batching（序列结束立刻补新请求），吞吐 2-4 倍。"
+    explain: "Under traditional allocation, fragmentation + reservation wastes over half the VRAM = over half the concurrency capacity. vLLM splits the KV into fixed blocks, logically contiguous but physically scattered, combined with continuous batching (a new request fills in immediately when a sequence ends), for 2-4× throughput."
   },
   {
-    q: "推测解码「数学上无损」的含义与机制是？",
+    q: "What is the meaning and mechanism of speculative decoding being \"mathematically lossless\"?",
     opts: [
-      "草稿模型和大模型输出完全一样",
-      "以 min(1, p_target/p_draft) 接受草稿 token、拒绝处修正重采样，可证明最终输出分布与大模型独自采样完全相同",
-      "只在贪心解码时无损",
-      "损失小于 1% 所以称为无损"
+      "The draft model and the large model output exactly the same thing",
+      "Accepting draft tokens with min(1, p_target/p_draft) and resampling a correction at rejection points, it can be proven that the final output distribution is exactly identical to the large model sampling on its own",
+      "It is only lossless under greedy decoding",
+      "The loss is below 1%, so it is called lossless"
     ],
     a: 1,
-    explain: "这是严格的分布等价，不是近似。可行性来自 decode 的带宽瓶颈：验证 k 个 token 和生成 1 个 token 搬运同样的权重——空闲算力本来就是免费的。"
+    explain: "This is strict distributional equivalence, not an approximation. Its feasibility comes from decode's bandwidth bottleneck: verifying k tokens hauls the same weights as generating 1 token—the idle compute was free to begin with."
   },
   {
-    q: "「真实应用的 prompt cache 命中率远高于 benchmark」最典型的场景是？",
+    q: "What is the most typical scenario where \"real applications' prompt cache hit rate is far higher than benchmarks\"?",
     opts: [
-      "每个用户的问题都完全不同的开放聊天",
-      "模板化生成/remix 场景：海量请求共享几乎相同的前缀（同一 system prompt+模板+素材库），命中率可达 80-90%",
-      "首次冷启动请求",
-      "缓存对成本没有实际影响"
+      "Open-ended chat where every user's question is completely different",
+      "Templated generation/remix scenarios: huge volumes of requests share a nearly identical prefix (same system prompt + template + asset library), with hit rates reaching 80-90%",
+      "First-time cold-start requests",
+      "Caching has no real effect on cost"
     ],
     a: 1,
-    explain: "benchmark 用多样化请求测出的命中率是下界。生产中把固定部分（模板/few-shot）置前、可变部分置后，是免费拿 75-90% 输入折扣的结构纪律——提示词的「布局」直接等于钱。"
+    explain: "The hit rate measured by a benchmark with diverse requests is a lower bound. In production, putting the fixed part (template/few-shot) first and the variable part last is the structural discipline of getting a free 75-90% input discount—the prompt's \"layout\" directly equals money."
   },
   {
-    q: "内容产品「消费:remix:PGC = 1 : 1/100 : 1/1000」漏斗的成本含义是？",
+    q: "What is the cost implication of the content-product funnel \"consumption : remix : PGC = 1 : 1/100 : 1/1000\"?",
     opts: [
-      "所有用户行为都消耗生成成本",
-      "绝大多数 DAU 只消费现成内容（零生成成本），只有 ~1% 量级的创作行为烧 token——漏斗结构本身就是成本护城河",
-      "PGC 是成本大头",
-      "remix 不消耗 token"
+      "All user actions consume generation cost",
+      "The vast majority of DAUs only consume ready-made content (zero generation cost), and only the ~1%-magnitude creative actions burn tokens—the funnel structure itself is a cost moat",
+      "PGC is the bulk of the cost",
+      "Remix consumes no tokens"
     ],
     a: 1,
-    explain: "「先消费后创作」的产品序把生成成本压在漏斗窄端；再叠加缓存（remix 输入高度相似）与模型分层（高频功能下沉小模型），三个杠杆乘起来决定单位经济能不能转正。"
+    explain: "The product order of \"consume first, create later\" pushes generation cost to the narrow end of the funnel; layering caching (remix inputs are highly similar) and model tiering (high-frequency functions pushed down to small models) on top, the three levers multiply together to determine whether unit economics can turn positive."
   },
   {
-    q: "输出 token 定价通常是输入的 4-5 倍，根本原因是？",
+    q: "Output token pricing is usually 4-5× the input; what is the fundamental reason?",
     opts: [
-      "输出 token 更有价值",
-      "输入走 prefill（并行、计算密集、利用率高），输出走 decode（串行、带宽瓶颈、还要维护 KV 与调度）——成本结构差异写进价签",
-      "营销策略",
-      "输出需要审核"
+      "Output tokens are more valuable",
+      "Input goes through prefill (parallel, compute-intensive, high utilization), output goes through decode (serial, bandwidth-bound, plus maintaining KV and scheduling)—the cost-structure difference is written into the price tag",
+      "A marketing strategy",
+      "Output needs review"
     ],
     a: 1,
-    explain: "同一框架还能推出：缓存折扣为何能到 75-90%（连 prefill 都省了）、「长入短出」任务（分类/抽取）为何单位成本远低于「短入长出」（写作）。读懂价签=读懂推理的物理。"
+    explain: "The same framework can also derive: why cache discounts can reach 75-90% (even prefill is saved), and why \"long input, short output\" tasks (classification/extraction) have a far lower unit cost than \"short input, long output\" (writing). Reading the price tag = reading the physics of inference."
   }
 ];
 </script>

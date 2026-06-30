@@ -1,102 +1,102 @@
 /* ============================================================
-   AI 七十年 — 无限画布时间轴
-   交互：拖拽平移 · 滚轮缩放（以光标为中心）· 点击节点看详解
-        图例开关泳道 · 时代快速跳转 · 触屏单指拖/双指缩放
+   Seventy Years of AI — Infinite-Canvas Timeline
+   Interaction: drag to pan · scroll to zoom (centered on cursor) · click a node for details
+        legend toggles swimlanes · quick jump between eras · touch one-finger drag / two-finger pinch
    ============================================================ */
 
 const TL_CATEGORIES = [
-  { key: '符号主义与早期 AI', color: '#9aa3b5' },
-  { key: '经典机器学习',     color: '#f0b94d' },
-  { key: '神经网络与深度学习', color: '#b8f04d' },
-  { key: 'NLP 与大语言模型',  color: '#c792ea' },
-  { key: '强化学习',         color: '#ef7b6d' },
-  { key: '生成模型',         color: '#64b5f6' },
-  { key: '智能体 Agent',     color: '#6fd7c8' },
+  { key: 'Symbolic AI & Early AI', color: '#9aa3b5' },
+  { key: 'Classical Machine Learning',     color: '#f0b94d' },
+  { key: 'Neural Networks & Deep Learning', color: '#b8f04d' },
+  { key: 'NLP & Large Language Models',  color: '#c792ea' },
+  { key: 'Reinforcement Learning',         color: '#ef7b6d' },
+  { key: 'Generative Models',         color: '#64b5f6' },
+  { key: 'Agents', color: '#6fd7c8' },
 ];
 
-/* y: 年份（可带小数微调横向位置）, c: 泳道, i: 重要度1-3, t: 标题, d: 详解 */
+/* y: year (decimals allowed to nudge horizontal position), c: swimlane, i: importance 1-3, t: title, d: detail */
 const TL_EVENTS = [
-  // —— 符号主义与早期 AI ——
-  { y: 1943, c: 0, i: 3, t: 'McCulloch-Pitts 神经元', d: '神经生理学家 McCulloch 与逻辑学家 Pitts 提出第一个神经元数学模型：输入加权求和后过阈值输出 0/1。证明了这种单元的网络可以计算任何逻辑函数——「神经元=计算单元」的思想由此开始，今天每个深度网络的神经元仍是它的直系后代（只是阈值换成了可导的激活函数）。' },
-  { y: 1948, c: 0, i: 2, t: '香农信息论', d: '香农《通信的数学理论》创立信息论：用比特度量信息、用熵度量不确定性。少有人知的是，论文里香农亲手构造了按条件概率逐字母/逐词生成文本的 n-gram 模型——历史上第一个语言模型。「预测下一个符号」与「压缩」的等价性（第 7 章 LLM 压缩视角的源头）在这篇论文里已经写明，比 GPT 早了 70 年。' },
-  { y: 1950, c: 0, i: 3, t: '图灵测试', d: '图灵在论文《Computing Machinery and Intelligence》中绕开「机器能否思考」的哲学泥潭，提出可操作的判据：若人类审讯者无法通过对话区分机器与人，则机器通过测试。2024 年后的前沿 LLM 在限定时长的图灵测试中已能稳定骗过多数人类评委。' },
-  { y: 1956, c: 0, i: 3, t: '达特茅斯会议', d: 'McCarthy、Minsky、Shannon 等人在达特茅斯学院组织夏季研讨会，「Artificial Intelligence」一词正式诞生。提案书乐观地写道：「学习的每个方面……原则上都可以被精确描述，从而让机器模拟。」这场会议标志着 AI 作为独立学科的成立。' },
-  { y: 1966, c: 0, i: 2, t: 'ELIZA 聊天程序', d: 'MIT 的 Weizenbaum 用模式匹配+模板替换写出第一个聊天机器人，扮演心理治疗师。它毫无理解能力，却让许多用户产生情感依赖——「ELIZA 效应」（人类倾向于高估对话系统的智能）至今仍是讨论 LLM 时的重要概念。' },
-  { y: 1972, c: 0, i: 1, t: 'Prolog 语言', d: '基于一阶逻辑的编程语言，符号主义 AI 的代表工具：知识表示为事实与规则，推理交给统一的归结引擎。它代表了与「从数据学习」完全相反的路线：智能=逻辑推理。' },
-  { y: 1980, c: 0, i: 2, t: '专家系统商业化', d: 'DEC 部署专家系统 XCON 配置计算机订单，每年节省千万美元，引爆 80 年代专家系统产业。本质是「if-then 规则库+推理机」。但规则靠人类专家手写，维护成本爆炸、无法处理规则之外的情形——这个根本缺陷直接导致了第二次 AI 寒冬，也反向论证了「从数据自动学习」的必要性。' },
-  { y: 1997.0, c: 0, i: 2, t: '深蓝战胜卡斯帕罗夫', d: 'IBM 深蓝以 3.5:2.5 击败国际象棋世界冠军。注意：深蓝靠的是符号主义路线的暴力搜索（每秒 2 亿局面）+人工评估函数，没有任何学习。对比 19 年后靠自我对弈学习的 AlphaGo，两条路线的分野一目了然。' },
+  // —— Symbolic AI & Early AI ——
+  { y: 1943, c: 0, i: 3, t: 'McCulloch-Pitts Neuron', d: 'Neurophysiologist McCulloch and logician Pitts proposed the first mathematical model of a neuron: a weighted sum of inputs passed through a threshold to output 0/1. They proved that a network of such units can compute any logical function — the idea of "neuron = computational unit" began here, and the neurons in every deep network today are still its direct descendants (only with the threshold replaced by a differentiable activation function).' },
+  { y: 1948, c: 0, i: 2, t: 'Shannon\'s Information Theory', d: 'Shannon\'s "A Mathematical Theory of Communication" founded information theory: measuring information in bits and uncertainty in entropy. Less well known is that, within the paper, Shannon himself constructed n-gram models that generate text letter by letter / word by word according to conditional probabilities — the first language model in history. The equivalence between "predicting the next symbol" and "compression" (the origin of the LLM-as-compression perspective in Chapter 7) was already spelled out in this paper, 70 years before GPT.' },
+  { y: 1950, c: 0, i: 3, t: 'The Turing Test', d: 'In his paper "Computing Machinery and Intelligence," Turing sidestepped the philosophical quagmire of "can machines think" and proposed an operational criterion: if a human interrogator cannot tell machine from human through conversation, the machine passes the test. After 2024, frontier LLMs have been able to reliably fool most human judges in time-limited Turing tests.' },
+  { y: 1956, c: 0, i: 3, t: 'The Dartmouth Conference', d: 'McCarthy, Minsky, Shannon, and others organized a summer workshop at Dartmouth College, where the term "Artificial Intelligence" was officially born. The proposal optimistically declared: "Every aspect of learning … can in principle be so precisely described that a machine can be made to simulate it." This conference marked the founding of AI as an independent discipline.' },
+  { y: 1966, c: 0, i: 2, t: 'The ELIZA Chatbot', d: 'MIT\'s Weizenbaum wrote the first chatbot using pattern matching plus template substitution, playing the role of a psychotherapist. It had no understanding whatsoever, yet many users formed emotional attachments to it — the "ELIZA effect" (the human tendency to overestimate the intelligence of conversational systems) remains an important concept when discussing LLMs today.' },
+  { y: 1972, c: 0, i: 1, t: 'The Prolog Language', d: 'A programming language based on first-order logic, the flagship tool of symbolic AI: knowledge is represented as facts and rules, and inference is handed off to a unified resolution engine. It represents the route exactly opposite to "learning from data": intelligence = logical reasoning.' },
+  { y: 1980, c: 0, i: 2, t: 'Commercialization of Expert Systems', d: 'DEC deployed the expert system XCON to configure computer orders, saving tens of millions of dollars a year and igniting the expert-systems industry of the 1980s. In essence it was an "if-then rule base + inference engine." But the rules were hand-written by human experts, so maintenance costs exploded and the system could not handle situations outside the rules — this fundamental flaw directly caused the second AI winter, and conversely demonstrated the necessity of "automatically learning from data."' },
+  { y: 1997.0, c: 0, i: 2, t: 'Deep Blue Defeats Kasparov', d: 'IBM\'s Deep Blue beat the world chess champion 3.5:2.5. Note: Deep Blue relied on the symbolic route of brute-force search (200 million positions per second) plus a hand-crafted evaluation function, with no learning at all. Contrasted with AlphaGo 19 years later, which learned through self-play, the divergence between the two routes is plain to see.' },
 
-  // —— 经典机器学习 ——
-  { y: 1959, c: 1, i: 2, t: 'Samuel 跳棋与「机器学习」一词', d: 'IBM 的 Arthur Samuel 写出能通过自我对弈不断变强的跳棋程序，并创造了「Machine Learning」这个词，定义为「不经显式编程而让计算机获得能力的研究领域」。它同时也是强化学习思想的最早雏形。' },
-  { y: 1984, c: 1, i: 1, t: 'CART 决策树', d: 'Breiman 等人的《Classification and Regression Trees》系统化了决策树方法：用基尼不纯度/平方误差递归选择最优切分。可解释性极强，是后来随机森林与梯度提升的基石（第 2 章详讲）。' },
-  { y: 1995, c: 1, i: 3, t: '支持向量机 SVM', d: 'Cortes 与 Vapnik 提出软间隔 SVM：最大化分类间隔等价于一个凸二次规划，配合核技巧可在无限维特征空间中工作而无需显式计算坐标。理论优美（统计学习理论/VC 维）、小数据表现强悍，统治了 1995-2012 年的机器学习。' },
-  { y: 1997.6, c: 1, i: 1, t: 'AdaBoost', d: 'Freund & Schapire 证明：把一堆只比乱猜好一点的「弱学习器」按错误率加权组合，可以提升成任意强的学习器。Boosting 思想后来演化为梯度提升（GBDT/XGBoost），至今仍是表格数据之王。' },
-  { y: 2001, c: 1, i: 2, t: '随机森林', d: 'Breiman 提出随机森林：Bagging（自助采样）+ 每次分裂只考虑随机特征子集，让几百棵互相去相关的决策树投票。几乎不用调参、不易过拟合，是「拿到数据先跑一个」的经典基线。' },
-  { y: 2014.0, c: 1, i: 2, t: 'XGBoost', d: '陈天奇发布的梯度提升实现：二阶泰勒展开优化目标、正则化叶子权重、直方图加速与稀疏感知。横扫 Kaggle 竞赛多年，证明了在中小规模表格数据上树模型仍然吊打神经网络——这个结论 2026 年依然基本成立。' },
+  // —— Classical Machine Learning ——
+  { y: 1959, c: 1, i: 2, t: 'Samuel\'s Checkers & the Term "Machine Learning"', d: 'IBM\'s Arthur Samuel wrote a checkers program that kept getting stronger through self-play, and coined the term "Machine Learning," defining it as "the field of study that gives computers the ability to learn without being explicitly programmed." It was also the earliest prototype of reinforcement-learning ideas.' },
+  { y: 1984, c: 1, i: 1, t: 'CART Decision Trees', d: 'Breiman et al.\'s "Classification and Regression Trees" systematized the decision-tree method: recursively selecting the optimal split using Gini impurity / squared error. Extremely interpretable, it became the cornerstone of later random forests and gradient boosting (covered in detail in Chapter 2).' },
+  { y: 1995, c: 1, i: 3, t: 'Support Vector Machines (SVM)', d: 'Cortes and Vapnik proposed the soft-margin SVM: maximizing the classification margin is equivalent to a convex quadratic program, and with the kernel trick it can operate in an infinite-dimensional feature space without explicitly computing coordinates. Theoretically elegant (statistical learning theory / VC dimension) and powerful on small data, it dominated machine learning from 1995 to 2012.' },
+  { y: 1997.6, c: 1, i: 1, t: 'AdaBoost', d: 'Freund & Schapire proved that combining a bunch of "weak learners" — each only slightly better than random guessing — weighted by their error rates can boost them into an arbitrarily strong learner. The boosting idea later evolved into gradient boosting (GBDT/XGBoost) and remains the king of tabular data to this day.' },
+  { y: 2001, c: 1, i: 2, t: 'Random Forests', d: 'Breiman proposed random forests: Bagging (bootstrap sampling) plus considering only a random subset of features at each split, letting hundreds of mutually decorrelated decision trees vote. Requiring almost no tuning and resistant to overfitting, it is the classic baseline you "run first when you get the data."' },
+  { y: 2014.0, c: 1, i: 2, t: 'XGBoost', d: 'Tianqi Chen\'s gradient-boosting implementation: a second-order Taylor-expansion optimization objective, regularized leaf weights, histogram acceleration, and sparsity awareness. It swept Kaggle competitions for years, proving that on small-to-medium tabular data tree models still trounce neural networks — a conclusion that largely still holds in 2026.' },
 
-  // —— 神经网络与深度学习 ——
-  { y: 1957, c: 2, i: 3, t: '感知机 Perceptron', d: 'Rosenblatt 提出感知机：第一个能从数据中「学习」权重的神经元模型，更新规则 w ← w + η(y-ŷ)x 正是你在第 1 章学的梯度更新的雏形。媒体狂热报道「能走路、说话、有意识的电子脑」——AI 第一次过度承诺。' },
-  { y: 1969, c: 2, i: 2, t: '《Perceptrons》一书', d: 'Minsky 与 Papert 严格证明单层感知机连 XOR 都学不会（线性不可分），并悲观评估多层网络的训练前景。这本书抽干了神经网络研究的经费，连接主义进入十余年冰期——尽管解药（多层+反向传播）后来证明一直就在那里。' },
-  { y: 1982, c: 2, i: 2, t: 'Hopfield 网络', d: '物理学家 Hopfield 用能量函数视角分析循环神经网络，证明其会收敛到能量极小点，可用作联想记忆。它把统计物理的工具引入神经网络研究，吸引大批物理学家入场。Hopfield 因此与 Hinton 分享 2024 年诺贝尔物理学奖。' },
-  { y: 1986, c: 2, i: 3, t: '反向传播', d: 'Rumelhart、Hinton、Williams 在 Nature 发文，让反向传播（链式法则在分层网络上的高效实现，第 3 章完整推导）广为人知，多层网络从此可训练，直接回应了 1969 年的 XOR 批判。至今所有深度学习框架的 autograd 仍是这套算法。' },
-  { y: 1989, c: 2, i: 3, t: '卷积神经网络 CNN', d: 'LeCun 在贝尔实验室用反向传播训练卷积网络识别手写邮编。卷积层把「平移不变性」直接编码进架构（归纳偏置），参数比全连接少几个数量级。其后续 LeNet-5 被美国银行用于支票识别——深度学习最早的大规模商用。' },
-  { y: 1997.3, c: 2, i: 3, t: 'LSTM', d: 'Hochreiter 与 Schmidhuber 提出长短期记忆网络：用输入门/遗忘门/输出门控制的「细胞状态」让梯度可以跨数百时间步流动，缓解 RNN 的梯度消失（第 5 章推导）。在 Transformer 出现前，它统治了语音识别与机器翻译二十年。' },
-  { y: 2006, c: 2, i: 2, t: '深度学习复兴', d: 'Hinton 提出用受限玻尔兹曼机逐层无监督预训练来初始化深层网络，并把这门手艺重新命名为「Deep Learning」。虽然逐层预训练技术本身很快被淘汰（ReLU+更好的初始化就够了），但它重新点燃了社区对深层网络的信心。' },
-  { y: 2007, c: 2, i: 1, t: 'CUDA 发布', d: 'NVIDIA 把游戏显卡开放为通用并行计算设备。神经网络的核心运算（矩阵乘）恰好是 GPU 最擅长的形状——这场看似与 AI 无关的发布，补齐了「算法×数据×算力」三要素的最后一块。2012 年 AlexNet 用两块游戏卡训练夺冠后，NVIDIA 的命运从游戏公司改写为 AI 算力公司。' },
-  { y: 2009, c: 2, i: 3, t: 'ImageNet 数据集', d: '李飞飞团队发布 1400 万张标注图像、2.2 万类别的数据集，并自 2010 年起举办 ILSVRC 竞赛。它证明了一个反共识判断：制约 AI 的不是算法而是数据规模。没有 ImageNet 就没有 2012 年的引爆点。' },
-  { y: 2012, c: 2, i: 3, t: 'AlexNet 时刻', d: 'Hinton 的学生 Krizhevsky 用两块 GTX 580 训练的 8 层 CNN 在 ImageNet 上把错误率从 26% 砍到 15.3%，断崖式领先第二名。深度学习革命的奇点：算法（ReLU、Dropout）×数据（ImageNet）×算力（GPU/CUDA）三要素首次齐备。' },
-  { y: 2014.8, c: 2, i: 2, t: 'Adam 优化器', d: 'Kingma & Ba 把动量（一阶矩）与自适应学习率（二阶矩）结合并加偏差修正。对超参数不敏感、开箱即用，至今（含其改进版 AdamW）仍是训练 LLM 的默认优化器。第 3 章逐项推导。' },
-  { y: 2015.2, c: 2, i: 2, t: 'Batch Normalization', d: '对每个 mini-batch 的激活做标准化再缩放平移。它让损失面更平滑、允许大学习率、自带正则效果，使训练 50+ 层的网络成为日常。后续变体 LayerNorm/RMSNorm 是 Transformer 的标配组件。' },
-  { y: 2015.9, c: 2, i: 3, t: 'ResNet 残差网络', d: '何恺明等人提出残差连接：让每层学习「修正量」F(x) 而非完整映射，恒等捷径给梯度开了高速公路，152 层网络一举夺冠 ImageNet。残差连接从此成为几乎所有深层架构（包括 Transformer）的必备结构。' },
-  { y: 2016.7, c: 2, i: 2, t: 'PyTorch 发布', d: 'Facebook 开源动态图框架 PyTorch：define-by-run、原生 Python 调试体验，迅速赢得研究社区（此前 TensorFlow 1.x 的静态图写起来像受刑）。框架之争的胜负深刻影响了其后十年研究的迭代速度。' },
-  { y: 2020.9, c: 2, i: 3, t: 'AlphaFold 2', d: 'DeepMind 用注意力架构把蛋白质结构预测做到接近实验精度，终结生物学 50 年悬案。深度学习第一次以「解决重大科学问题」的方式自证价值，Hassabis 与 Jumper 获 2024 年诺贝尔化学奖。' },
-  { y: 2024.8, c: 2, i: 2, t: '诺贝尔奖之年', d: '物理学奖授予 Hopfield 与 Hinton（神经网络奠基），化学奖授予 AlphaFold 团队。学术建制以最高规格承认：深度学习已是基础科学的一部分。Hinton 领奖时的发言主题却是 AI 风险——耐人寻味的注脚。' },
+  // —— Neural Networks & Deep Learning ——
+  { y: 1957, c: 2, i: 3, t: 'The Perceptron', d: 'Rosenblatt proposed the perceptron: the first neuron model that could "learn" its weights from data, with the update rule w ← w + η(y-ŷ)x being exactly the prototype of the gradient updates you learn in Chapter 1. The media breathlessly reported on an "electronic brain that could walk, talk, and be conscious" — AI\'s first over-promise.' },
+  { y: 1969, c: 2, i: 2, t: 'The Book "Perceptrons"', d: 'Minsky and Papert rigorously proved that a single-layer perceptron cannot even learn XOR (linearly inseparable), and pessimistically assessed the prospects of training multi-layer networks. The book drained the funding for neural-network research, and connectionism entered an ice age of more than a decade — even though the cure (multiple layers + backpropagation) was later shown to have been there all along.' },
+  { y: 1982, c: 2, i: 2, t: 'Hopfield Networks', d: 'Physicist Hopfield analyzed recurrent neural networks through the lens of an energy function, proving they converge to energy minima and can serve as associative memory. He brought the tools of statistical physics into neural-network research, drawing a large cohort of physicists into the field. Hopfield consequently shared the 2024 Nobel Prize in Physics with Hinton.' },
+  { y: 1986, c: 2, i: 3, t: 'Backpropagation', d: 'Rumelhart, Hinton, and Williams published in Nature, popularizing backpropagation (an efficient implementation of the chain rule over layered networks, fully derived in Chapter 3). Multi-layer networks became trainable from then on, directly answering the 1969 XOR critique. The autograd in every deep-learning framework today is still this same algorithm.' },
+  { y: 1989, c: 2, i: 3, t: 'Convolutional Neural Networks (CNN)', d: 'LeCun used backpropagation at Bell Labs to train a convolutional network to recognize handwritten ZIP codes. The convolutional layer encodes "translation invariance" directly into the architecture (an inductive bias), using orders of magnitude fewer parameters than a fully connected layer. Its successor LeNet-5 was used by U.S. banks for check recognition — deep learning\'s earliest large-scale commercial deployment.' },
+  { y: 1997.3, c: 2, i: 3, t: 'LSTM', d: 'Hochreiter and Schmidhuber proposed Long Short-Term Memory: a "cell state" controlled by input/forget/output gates that lets gradients flow across hundreds of time steps, mitigating the vanishing gradients of RNNs (derived in Chapter 5). Before the Transformer appeared, it dominated speech recognition and machine translation for twenty years.' },
+  { y: 2006, c: 2, i: 2, t: 'The Deep Learning Revival', d: 'Hinton proposed using restricted Boltzmann machines for layer-by-layer unsupervised pre-training to initialize deep networks, and rebranded the craft as "Deep Learning." Although layer-wise pre-training itself was soon superseded (ReLU + better initialization sufficed), it reignited the community\'s confidence in deep networks.' },
+  { y: 2007, c: 2, i: 1, t: 'CUDA Released', d: 'NVIDIA opened up gaming graphics cards as general-purpose parallel computing devices. The core operation of neural networks (matrix multiplication) happens to be exactly the shape GPUs excel at — this release, seemingly unrelated to AI, supplied the last of the three ingredients of "algorithms × data × compute." After AlexNet won in 2012 trained on two gaming cards, NVIDIA\'s fate was rewritten from a gaming company to an AI compute company.' },
+  { y: 2009, c: 2, i: 3, t: 'The ImageNet Dataset', d: 'Fei-Fei Li\'s team released a dataset of 14 million labeled images across 22,000 categories, and from 2010 on held the ILSVRC competition. It vindicated a counter-consensus judgment: what constrains AI is not algorithms but the scale of data. Without ImageNet there would have been no ignition point in 2012.' },
+  { y: 2012, c: 2, i: 3, t: 'The AlexNet Moment', d: 'Hinton\'s student Krizhevsky, using an 8-layer CNN trained on two GTX 580s, cut the ImageNet error rate from 26% to 15.3%, leading the runner-up by a landslide. The singularity of the deep-learning revolution: the three ingredients of algorithms (ReLU, Dropout) × data (ImageNet) × compute (GPU/CUDA) came together for the first time.' },
+  { y: 2014.8, c: 2, i: 2, t: 'The Adam Optimizer', d: 'Kingma & Ba combined momentum (first moment) with an adaptive learning rate (second moment) plus bias correction. Insensitive to hyperparameters and ready out of the box, it (along with its improved version AdamW) remains the default optimizer for training LLMs to this day. Derived term by term in Chapter 3.' },
+  { y: 2015.2, c: 2, i: 2, t: 'Batch Normalization', d: 'Standardize, then rescale and shift, the activations of each mini-batch. It smooths the loss surface, allows large learning rates, and brings a built-in regularization effect, making it routine to train networks of 50+ layers. Later variants LayerNorm/RMSNorm are standard components of the Transformer.' },
+  { y: 2015.9, c: 2, i: 3, t: 'ResNet (Residual Networks)', d: 'Kaiming He et al. proposed residual connections: letting each layer learn a "correction" F(x) rather than the full mapping, with the identity shortcut opening a highway for gradients, a 152-layer network won ImageNet in one stroke. Residual connections have since become an essential structure in almost every deep architecture (including the Transformer).' },
+  { y: 2016.7, c: 2, i: 2, t: 'PyTorch Released', d: 'Facebook open-sourced the dynamic-graph framework PyTorch: define-by-run, with a native Python debugging experience, and quickly won over the research community (writing static graphs in the earlier TensorFlow 1.x felt like torture). The outcome of the framework wars deeply shaped the pace of research iteration over the following decade.' },
+  { y: 2020.9, c: 2, i: 3, t: 'AlphaFold 2', d: 'DeepMind used an attention architecture to predict protein structures to near-experimental accuracy, ending a 50-year open problem in biology. For the first time, deep learning proved its worth by "solving a major scientific problem," and Hassabis and Jumper received the 2024 Nobel Prize in Chemistry.' },
+  { y: 2024.8, c: 2, i: 2, t: 'The Year of the Nobel Prizes', d: 'The Physics prize went to Hopfield and Hinton (founders of neural networks), and the Chemistry prize to the AlphaFold team. The academic establishment, at the highest level, acknowledged that deep learning is now part of fundamental science. Yet the theme of Hinton\'s acceptance speech was AI risk — an intriguing footnote.' },
 
-  // —— NLP 与大语言模型 ——
-  { y: 2013.0, c: 3, i: 2, t: 'word2vec 词向量', d: 'Mikolov 用「预测上下文」的浅层网络把词映射为稠密向量，著名的 king − man + woman ≈ queen 显示语义关系被编码为向量运算。「分布式表示」从此成为 NLP 的通用语言，也是第 10 章 Embedding 检索的源头。' },
-  { y: 2014.6, c: 3, i: 2, t: 'Seq2Seq', d: 'Sutskever 等人用「编码器 LSTM 压缩输入序列 → 解码器 LSTM 生成输出序列」做机器翻译。瓶颈很明显：整句话被压进一个固定长度向量。这个瓶颈直接催生了注意力机制。' },
-  { y: 2015.5, c: 3, i: 2, t: '注意力机制', d: 'Bahdanau 等人让解码器在生成每个词时「回头看」输入序列的所有位置并加权取用——固定向量瓶颈被打破。这是 Transformer 的思想火种：既然注意力这么好用，能不能只要注意力？（第 5 章推导）' },
-  { y: 2017.5, c: 3, i: 3, t: 'Transformer', d: 'Google 八人组的《Attention Is All You Need》扔掉所有循环与卷积，只用自注意力+前馈层。训练可完全并行、长程依赖一步直达，scaling 性质极佳。2026 年回看：GPT、Claude、Gemini、扩散模型骨干、AlphaFold……全是它的子孙。本课程第 6 章逐行推导并从零实现。' },
-  { y: 2018.4, c: 3, i: 2, t: 'GPT-1：生成式预训练', d: 'OpenAI 提出「先在海量无标签文本上做下一词预测预训练，再在下游任务微调」。1.17 亿参数不大，但路线意义重大：监督数据不再是瓶颈，互联网本身就是训练集。' },
-  { y: 2018.8, c: 3, i: 3, t: 'BERT', d: 'Google 用双向 Transformer + 完形填空目标（MLM）预训练，在 11 项 NLP 任务上刷榜。其后三年「BERT+微调」是 NLP 工业界的标准范式，直到被「一个大模型+提示词」的 GPT 范式取代。' },
-  { y: 2020.3, c: 3, i: 3, t: 'GPT-3 与上下文学习', d: '1750 亿参数（比 GPT-2 大 100 倍）带来质变：不更新任何权重，仅靠提示词里给几个示例就能完成新任务（in-context learning）。「规模本身会涌现新能力」从猜想变为观测事实，全球军备竞赛由此开始。' },
-  { y: 2020.0, c: 3, i: 2, t: 'Scaling Laws', d: 'Kaplan 等人发现：损失随参数量、数据量、算力的幂律平滑下降，跨越七个数量级成立。AI 第一次有了可外推的「工程学定律」——投入多少算力能买到多少智能变得可预测，直接改变了投资逻辑。第 7 章含 Chinchilla 修正的完整推导。' },
-  { y: 2022.2, c: 3, i: 3, t: 'InstructGPT / RLHF', d: 'OpenAI 用「SFT → 训练奖励模型 → PPO 强化学习」三步把 GPT-3 从「续写机器」调教成「听指令的助手」。对齐技术从论文变成产品的关键一步，第 8 章逐步推导整条管线。' },
-  { y: 2022.9, c: 3, i: 3, t: 'ChatGPT', d: '2022 年 11 月 30 日上线，5 天 100 万用户、2 个月 1 亿月活，史上最快消费产品。技术上只是 GPT-3.5+RLHF+聊天界面，但它让全人类第一次亲手摸到大模型，AI 从研究议题变成社会议题。' },
-  { y: 2023.2, c: 3, i: 3, t: 'GPT-4 与 LLaMA', d: '3 月 GPT-4 发布：多模态、专业考试达到人类前 10%，技术报告却不再披露架构细节——前沿研究进入闭源时代。同期 Meta 开源 LLaMA 权重，催生出庞大的开源生态（Alpaca、Vicuna、Mistral……），开闭源双轨格局确立。' },
-  { y: 2024.7, c: 3, i: 3, t: 'o1：推理模型', d: 'OpenAI o1 用强化学习训练「先思考再回答」的长思维链，数学/编程能力跃升一个档次，并展示了新的 scaling 维度：测试时计算（思考越久越准）。「预训练 scaling 放缓后怎么办」有了第一个答案。' },
-  { y: 2025.1, c: 3, i: 3, t: 'DeepSeek-R1', d: '中国团队以极低训练成本复现并开源推理模型，证明纯 RL（GRPO，无需过程监督）就能涌现反思与自我纠错行为。发布当周引发英伟达股价单日暴跌 17%——技术报告影响宏观市场的罕见时刻。开源与闭源的差距被大幅压缩。' },
+  // —— NLP & Large Language Models ——
+  { y: 2013.0, c: 3, i: 2, t: 'word2vec', d: 'Mikolov used a shallow "predict the context" network to map words to dense vectors, and the famous king − man + woman ≈ queen showed that semantic relationships are encoded as vector arithmetic. "Distributed representations" became the lingua franca of NLP from then on, and are also the origin of embedding-based retrieval in Chapter 10.' },
+  { y: 2014.6, c: 3, i: 2, t: 'Seq2Seq', d: 'Sutskever et al. did machine translation with "an encoder LSTM compresses the input sequence → a decoder LSTM generates the output sequence." The bottleneck was obvious: the entire sentence was squeezed into a single fixed-length vector. This bottleneck directly gave rise to the attention mechanism.' },
+  { y: 2015.5, c: 3, i: 2, t: 'The Attention Mechanism', d: 'Bahdanau et al. let the decoder "look back" at all positions of the input sequence and draw on them with weights when generating each word — the fixed-vector bottleneck was broken. This was the spark of the Transformer idea: since attention is so useful, could we use attention alone? (Derived in Chapter 5.)' },
+  { y: 2017.5, c: 3, i: 3, t: 'Transformer', d: 'Google\'s eight-author "Attention Is All You Need" threw out all recurrence and convolution, using only self-attention + feed-forward layers. Training is fully parallelizable, long-range dependencies are reached in a single step, and its scaling properties are excellent. Looking back from 2026: GPT, Claude, Gemini, diffusion-model backbones, AlphaFold … are all its descendants. This course derives it line by line and implements it from scratch in Chapter 6.' },
+  { y: 2018.4, c: 3, i: 2, t: 'GPT-1: Generative Pre-Training', d: 'OpenAI proposed "first pre-train on massive unlabeled text with next-word prediction, then fine-tune on downstream tasks." Its 117 million parameters were not large, but the route was hugely significant: supervised data was no longer the bottleneck — the internet itself is the training set.' },
+  { y: 2018.8, c: 3, i: 3, t: 'BERT', d: 'Google pre-trained a bidirectional Transformer with a fill-in-the-blank objective (MLM), topping the leaderboards on 11 NLP tasks. For the next three years "BERT + fine-tuning" was the standard paradigm of NLP in industry, until it was replaced by the GPT paradigm of "one large model + prompts."' },
+  { y: 2020.3, c: 3, i: 3, t: 'GPT-3 & In-Context Learning', d: '175 billion parameters (100× larger than GPT-2) brought a qualitative leap: without updating any weights, it could perform new tasks just from a few examples given in the prompt (in-context learning). "Scale itself gives rise to emergent abilities" went from conjecture to observed fact, and the global arms race began here.' },
+  { y: 2020.0, c: 3, i: 2, t: 'Scaling Laws', d: 'Kaplan et al. found that loss decreases smoothly as a power law in the number of parameters, the amount of data, and compute, holding across seven orders of magnitude. For the first time AI had an extrapolatable "law of engineering" — how much intelligence a given amount of compute could buy became predictable, directly changing the logic of investment. Chapter 7 includes the full derivation with the Chinchilla correction.' },
+  { y: 2022.2, c: 3, i: 3, t: 'InstructGPT / RLHF', d: 'OpenAI used three steps — "SFT → train a reward model → PPO reinforcement learning" — to tune GPT-3 from a "text-completion machine" into an "instruction-following assistant." It was the key step that turned alignment from a paper into a product, and Chapter 8 derives the entire pipeline step by step.' },
+  { y: 2022.9, c: 3, i: 3, t: 'ChatGPT', d: 'Launched on November 30, 2022, reaching 1 million users in 5 days and 100 million monthly actives in 2 months — the fastest-growing consumer product in history. Technically it was just GPT-3.5 + RLHF + a chat interface, but it let all of humanity touch a large model with their own hands for the first time, turning AI from a research topic into a societal one.' },
+  { y: 2023.2, c: 3, i: 3, t: 'GPT-4 & LLaMA', d: 'GPT-4 was released in March: multimodal, scoring in the top 10% of humans on professional exams, yet its technical report no longer disclosed architectural details — frontier research entered the closed-source era. Around the same time, Meta open-sourced the LLaMA weights, spawning a vast open-source ecosystem (Alpaca, Vicuna, Mistral …), establishing the dual-track open/closed-source landscape.' },
+  { y: 2024.7, c: 3, i: 3, t: 'o1: Reasoning Models', d: 'OpenAI o1 used reinforcement learning to train a long chain-of-thought that "thinks first, then answers," lifting its math/coding ability up a notch and demonstrating a new scaling dimension: test-time compute (the longer it thinks, the more accurate it gets). The question of "what to do after pre-training scaling slows down" got its first answer.' },
+  { y: 2025.1, c: 3, i: 3, t: 'DeepSeek-R1', d: 'A Chinese team reproduced and open-sourced a reasoning model at extremely low training cost, proving that pure RL (GRPO, with no process supervision) can give rise to reflection and self-correction behaviors. The week of its release it triggered a single-day 17% plunge in NVIDIA\'s stock price — a rare moment of a technical report moving macro markets. The gap between open and closed source was greatly narrowed.' },
 
-  // —— 强化学习 ——
-  { y: 1992, c: 4, i: 2, t: 'TD-Gammon', d: 'IBM 的 Tesauro 用时序差分学习+神经网络自我对弈训练西洋双陆棋程序，达到顶尖人类水平，还发现了人类未知的新开局策略。「自我对弈+价值函数逼近」的配方在 24 年后的 AlphaGo 身上大放异彩。' },
-  { y: 2013.8, c: 4, i: 3, t: 'DQN：深度强化学习', d: 'DeepMind 用 CNN 直接从像素学玩 49 款 Atari 游戏，超过人类测试员水平。经验回放+目标网络两个工程技巧让「深度网络+Q 学习」首次稳定收敛。这篇论文直接促成 Google 6 亿美元收购 DeepMind。' },
-  { y: 2016.2, c: 4, i: 3, t: 'AlphaGo', d: '4:1 战胜李世石。蒙特卡洛树搜索+策略/价值网络+自我对弈强化学习。第 37 手「肩冲」被职业棋手形容为「人类一万年也想不到的一手」——机器第一次在公认需要直觉的领域展示创造力。后继者 AlphaZero 不用任何人类棋谱，从零自学 40 天通杀围棋/国象/将棋。' },
-  { y: 2017.7, c: 4, i: 2, t: 'PPO 算法', d: 'OpenAI 提出近端策略优化：用裁剪的目标函数限制每次策略更新的步幅，简单、稳定、对超参不敏感。它后来成为 RLHF 的默认算法——你每天用的对话模型背后都有它（第 8 章推导，含其继任者 GRPO）。' },
+  // —— Reinforcement Learning ——
+  { y: 1992, c: 4, i: 2, t: 'TD-Gammon', d: 'IBM\'s Tesauro used temporal-difference learning + a neural network trained by self-play to build a backgammon program that reached top human level and even discovered new opening strategies unknown to humans. The recipe of "self-play + value-function approximation" shone brilliantly in AlphaGo 24 years later.' },
+  { y: 2013.8, c: 4, i: 3, t: 'DQN: Deep Reinforcement Learning', d: 'DeepMind used a CNN to learn to play 49 Atari games directly from pixels, surpassing the human play-testers\' level. Two engineering tricks — experience replay and a target network — made "deep network + Q-learning" converge stably for the first time. This paper directly led to Google\'s $600 million acquisition of DeepMind.' },
+  { y: 2016.2, c: 4, i: 3, t: 'AlphaGo', d: 'Beat Lee Sedol 4:1. Monte Carlo tree search + policy/value networks + self-play reinforcement learning. Move 37, the "shoulder hit," was described by professional players as "a move humans could not think of in ten thousand years" — the first time a machine showed creativity in a domain widely agreed to require intuition. Its successor AlphaZero used no human game records at all, self-teaching from scratch in 40 days to sweep Go, chess, and shogi.' },
+  { y: 2017.7, c: 4, i: 2, t: 'The PPO Algorithm', d: 'OpenAI proposed Proximal Policy Optimization: using a clipped objective function to limit the size of each policy update — simple, stable, and insensitive to hyperparameters. It later became the default algorithm for RLHF — it is behind the conversational model you use every day (derived in Chapter 8, including its successor GRPO).' },
 
-  // —— 生成模型 ——
-  { y: 2013.9, c: 5, i: 2, t: 'VAE 变分自编码器', d: 'Kingma 提出用变分推断训练的生成模型：把数据编码为潜空间中的概率分布，再解码重建。重参数化技巧让采样操作可以反向传播。「潜空间」（本课程网站名字的出处）从此成为生成模型的核心词汇。' },
-  { y: 2014.4, c: 5, i: 3, t: 'GAN 生成对抗网络', d: 'Goodfellow 提出让生成器与判别器互相博弈：生成器学造假、判别器学打假，纳什均衡处生成分布等于真实分布。此后五年它是图像生成的王者（StyleGAN 的人脸以假乱真），直到被训练更稳定的扩散模型取代。' },
-  { y: 2020.6, c: 5, i: 3, t: 'DDPM 扩散模型', d: 'Ho 等人把「逐步加噪再学习逐步去噪」的扩散过程做到 SOTA 图像质量。训练目标本质上是预测噪声的回归问题，比 GAN 的对抗博弈稳定得多。Stable Diffusion、Midjourney、Sora 全部基于此框架（第 12 章推导）。' },
-  { y: 2021.0, c: 5, i: 2, t: 'CLIP', d: 'OpenAI 用 4 亿图文对做对比学习，把图像和文本嵌入同一向量空间。零样本图像分类只需把类别名写成句子比相似度。它是连接视觉与语言的万能胶水：文生图模型的文本编码器、多模态 LLM 的视觉对齐都靠它。' },
-  { y: 2022.7, c: 5, i: 3, t: 'Stable Diffusion 开源', d: '在压缩的潜空间（而非像素空间）做扩散，消费级显卡即可运行，且完全开源。文生图能力第一次落入每个人手中，AIGC 产业（与版权争议）同时爆发。' },
-  { y: 2024.1, c: 5, i: 2, t: 'Sora 视频生成', d: 'OpenAI 展示分钟级、多镜头、物理大体合理的文生视频，架构是扩散+Transformer（DiT）作用于时空 patch。「视频生成模型是世界模拟器」的提法引发激辩：生成像素=理解物理吗？' },
+  // —— Generative Models ——
+  { y: 2013.9, c: 5, i: 2, t: 'VAE (Variational Autoencoder)', d: 'Kingma proposed a generative model trained with variational inference: encode data into a probability distribution in latent space, then decode to reconstruct. The reparameterization trick makes the sampling operation backpropagatable. "Latent space" (the source of this course\'s website name) became a core term in generative modeling from then on.' },
+  { y: 2014.4, c: 5, i: 3, t: 'GAN (Generative Adversarial Network)', d: 'Goodfellow proposed having a generator and a discriminator play against each other: the generator learns to forge, the discriminator learns to detect forgeries, and at the Nash equilibrium the generated distribution equals the real distribution. For the next five years it was the king of image generation (StyleGAN\'s faces were indistinguishable from real ones), until it was replaced by the more stably trained diffusion models.' },
+  { y: 2020.6, c: 5, i: 3, t: 'DDPM (Diffusion Models)', d: 'Ho et al. took the diffusion process of "gradually add noise, then learn to gradually denoise" to SOTA image quality. The training objective is essentially a regression problem of predicting the noise, far more stable than GAN\'s adversarial game. Stable Diffusion, Midjourney, and Sora are all based on this framework (derived in Chapter 12).' },
+  { y: 2021.0, c: 5, i: 2, t: 'CLIP', d: 'OpenAI did contrastive learning on 400 million image-text pairs, embedding images and text into the same vector space. Zero-shot image classification only requires writing the class names as sentences and comparing similarities. It is the universal glue connecting vision and language: the text encoders of text-to-image models and the visual alignment of multimodal LLMs both rely on it.' },
+  { y: 2022.7, c: 5, i: 3, t: 'Stable Diffusion Open-Sourced', d: 'Doing diffusion in a compressed latent space (rather than pixel space), it runs on consumer-grade graphics cards and is fully open source. Text-to-image capability fell into everyone\'s hands for the first time, and the AIGC industry (along with copyright controversies) erupted simultaneously.' },
+  { y: 2024.1, c: 5, i: 2, t: 'Sora Video Generation', d: 'OpenAI demonstrated minute-long, multi-shot, broadly physically plausible text-to-video, with an architecture of diffusion + Transformer (DiT) operating on spatiotemporal patches. The claim that "video generation models are world simulators" sparked heated debate: does generating pixels equal understanding physics?' },
 
-  // —— 智能体 Agent ——
-  { y: 2021.5, c: 6, i: 2, t: 'Codex 与 Copilot', d: 'OpenAI 把 GPT 在 GitHub 代码上继续训练得到 Codex，微软包装成 GitHub Copilot。「AI 写代码」从段子变成日常工具——也是后来 Agentic Coding 的胚胎：先学会写代码，才谈得上自主干活。' },
-  { y: 2022.8, c: 6, i: 2, t: 'ReAct 范式', d: '「Reasoning + Acting」：让 LLM 交替输出思考（推理下一步该干嘛）和行动（调用工具、查搜索引擎），用观察结果修正后续推理。这个简单的提示词框架是几乎所有现代 Agent 循环的原型（第 11 章实现）。' },
-  { y: 2023.3, c: 6, i: 2, t: 'AutoGPT 与工具调用', d: 'AutoGPT 让 GPT-4 自主拆解目标、循环执行，两周拿下 10 万 GitHub star——虽然实际成功率低得感人，但它点燃了 Agent 叙事。同年 6 月 OpenAI 上线原生 Function Calling，工具调用从提示词黑魔法变成 API 一等公民。' },
-  { y: 2024.83, c: 6, i: 2, t: 'Computer Use', d: 'Anthropic 发布让 Claude 直接看屏幕截图、移动鼠标、敲键盘的能力——Agent 不再局限于预定义工具，而是把整个图形界面当作通用工具。可靠性尚不完美，但方向已经清晰：数字世界的一切皆可操作。' },
-  { y: 2024.9, c: 6, i: 2, t: 'MCP 协议', d: 'Anthropic 开源 Model Context Protocol：Agent 与外部工具/数据源之间的标准化接口（类比 USB-C）。2025 年被各家广泛采纳，工具生态从「每家一套私有格式」走向互操作。第 11 章带你写一个 MCP server。' },
-  { y: 2025.5, c: 6, i: 3, t: 'Agentic Coding 元年', d: 'Claude Code、Cursor 等工具让「描述任务→AI 自主改代码→跑测试→提 PR」成为千万开发者的日常。长时程任务（数小时自主工作）的可靠性大幅提升，软件工程的分工被实质性改写——你现在看的这门课程本身就是一个 Agent 迭代构建的。' },
-  { y: 2026.2, c: 6, i: 2, t: '现在：长时程与多智能体', d: '前沿焦点：能连续工作数天的长时程 Agent、多 Agent 协作编排、记忆与上下文工程、可验证奖励的强化学习（RLVR）。时间轴到这里还没有结束——往右拖，空白处属于接下来的你。' },
+  // —— Agents ——
+  { y: 2021.5, c: 6, i: 2, t: 'Codex & Copilot', d: 'OpenAI continued training GPT on GitHub code to produce Codex, which Microsoft packaged as GitHub Copilot. "AI writing code" went from a joke to an everyday tool — and was also the embryo of later Agentic Coding: you have to learn to write code first before you can talk about working autonomously.' },
+  { y: 2022.8, c: 6, i: 2, t: 'The ReAct Paradigm', d: '"Reasoning + Acting": have the LLM alternately output thoughts (reasoning about what to do next) and actions (calling tools, querying search engines), using the observed results to correct subsequent reasoning. This simple prompting framework is the prototype of almost every modern Agent loop (implemented in Chapter 11).' },
+  { y: 2023.3, c: 6, i: 2, t: 'AutoGPT & Tool Calling', d: 'AutoGPT had GPT-4 autonomously decompose goals and execute in a loop, racking up 100,000 GitHub stars in two weeks — and although its actual success rate was pitifully low, it ignited the Agent narrative. In June of the same year, OpenAI launched native Function Calling, turning tool use from prompt-engineering black magic into a first-class API citizen.' },
+  { y: 2024.83, c: 6, i: 2, t: 'Computer Use', d: 'Anthropic released the ability for Claude to directly view screenshots, move the mouse, and type on the keyboard — the Agent is no longer limited to predefined tools but treats the entire graphical interface as a universal tool. Reliability is not yet perfect, but the direction is clear: everything in the digital world is operable.' },
+  { y: 2024.9, c: 6, i: 2, t: 'The MCP Protocol', d: 'Anthropic open-sourced the Model Context Protocol: a standardized interface between Agents and external tools/data sources (analogous to USB-C). Widely adopted across the industry in 2025, the tool ecosystem moved from "a private format per vendor" toward interoperability. Chapter 11 walks you through writing an MCP server.' },
+  { y: 2025.5, c: 6, i: 3, t: 'The First Year of Agentic Coding', d: 'Tools like Claude Code and Cursor made "describe a task → AI autonomously edits code → runs tests → opens a PR" an everyday reality for tens of millions of developers. The reliability of long-horizon tasks (hours of autonomous work) improved dramatically, and the division of labor in software engineering was substantively rewritten — the very course you are reading was itself built iteratively by an Agent.' },
+  { y: 2026.2, c: 6, i: 2, t: 'Now: Long-Horizon & Multi-Agent', d: 'Frontier focus: long-horizon Agents that can work continuously for days, multi-Agent collaborative orchestration, memory and context engineering, and reinforcement learning with verifiable rewards (RLVR). The timeline does not end here — drag right, and the blank space belongs to you, who come next.' },
 ];
 
 const TL_ERAS = [
-  { from: 1974, to: 1980.5, label: '第一次 AI 寒冬', color: 'rgba(100,140,220,0.07)' },
-  { from: 1987, to: 1993.5, label: '第二次 AI 寒冬', color: 'rgba(100,140,220,0.07)' },
-  { from: 2012, to: 2017.4, label: '深度学习革命', color: 'rgba(184,240,77,0.05)' },
-  { from: 2017.4, to: 2022.8, label: 'Transformer 时代', color: 'rgba(199,146,234,0.05)' },
-  { from: 2022.8, to: 2027.5, label: 'LLM 与 Agent 时代', color: 'rgba(111,215,200,0.06)' },
+  { from: 1974, to: 1980.5, label: 'First AI Winter', color: 'rgba(100,140,220,0.07)' },
+  { from: 1987, to: 1993.5, label: 'Second AI Winter', color: 'rgba(100,140,220,0.07)' },
+  { from: 2012, to: 2017.4, label: 'Deep Learning Revolution', color: 'rgba(184,240,77,0.05)' },
+  { from: 2017.4, to: 2022.8, label: 'The Transformer Era', color: 'rgba(199,146,234,0.05)' },
+  { from: 2022.8, to: 2027.5, label: 'The LLM & Agent Era', color: 'rgba(111,215,200,0.06)' },
 ];
 
 function initTimeline() {
@@ -117,27 +117,27 @@ function initTimeline() {
   }
   size();
 
-  // 视图状态：pxPerYear 控制缩放，panX 控制平移（无限延伸）
+  // View state: pxPerYear controls zoom, panX controls panning (extends infinitely)
   let pxPerYear = Math.max(6, (W - 60) / (2028 - 1940));
   const fitScale = pxPerYear;
-  let panX = 30 + 1940 * pxPerYear; // 使 1940 年落在 x=30
-  let hidden = new Set();           // 被图例关闭的泳道
+  let panX = 30 + 1940 * pxPerYear; // place the year 1940 at x=30
+  let hidden = new Set();           // swimlanes turned off via the legend
   let hover = null, selected = null;
-  let nodePos = [];                 // 每帧记录节点屏幕坐标用于命中检测
+  let nodePos = [];                 // record node screen coordinates each frame for hit testing
 
-  const xOf = year => year * pxPerYear - (panX - 30) - 1940 * fitScale * 0 + 0; // 占位，下面重写
+  const xOf = year => year * pxPerYear - (panX - 30) - 1940 * fitScale * 0 + 0; // placeholder, rewritten below
   function yearToX(year) { return year * pxPerYear - panX + 30; }
   function xToYear(x) { return (x - 30 + panX) / pxPerYear; }
   function laneY(c) { return TOP + c * LANE_H + LANE_H / 2; }
 
-  // 初始：平移到使 1940 在左缘
+  // Initial: pan so that 1940 sits at the left edge
   panX = 1940 * pxPerYear;
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const yearL = xToYear(0), yearR = xToYear(W);
 
-    // 时代色带
+    // Era color bands
     for (const era of TL_ERAS) {
       const x1 = yearToX(era.from), x2 = yearToX(era.to);
       if (x2 < 0 || x1 > W) continue;
@@ -149,7 +149,7 @@ function initTimeline() {
       ctx.fillText(era.label, Math.max(x1 + 6, 6), TOP - 24);
     }
 
-    // 年份网格（密度随缩放自适应；画布向两侧无限延伸）
+    // Year grid (density adapts to zoom; the canvas extends infinitely to both sides)
     let stepY = 10;
     if (pxPerYear > 28) stepY = 5;
     if (pxPerYear > 70) stepY = 2;
@@ -165,7 +165,7 @@ function initTimeline() {
       ctx.fillText(String(yr), x, H - BOTTOM + 18);
     }
 
-    // 泳道
+    // Swimlanes
     for (let c = 0; c < TL_CATEGORIES.length; c++) {
       const y = laneY(c);
       ctx.strokeStyle = hidden.has(c) ? 'rgba(233,235,223,0.03)' : 'rgba(233,235,223,0.08)';
@@ -176,7 +176,7 @@ function initTimeline() {
       ctx.fillText(TL_CATEGORIES[c].key, 8, y - LANE_H / 2 + 14);
     }
 
-    // 事件节点
+    // Event nodes
     nodePos = [];
     TL_EVENTS.forEach((ev, idx) => {
       if (hidden.has(ev.c)) return;
@@ -200,7 +200,7 @@ function initTimeline() {
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // 标签：重要节点常显，次要节点放大后显
+      // Labels: important nodes are always shown, minor ones appear after zooming in
       const showLabel = ev.i === 3 || pxPerYear > 16 || isHov || isSel;
       if (showLabel) {
         const above = (idx % 2 === 0);
@@ -211,11 +211,11 @@ function initTimeline() {
       }
     });
 
-    // 边缘提示
+    // Edge hint
     ctx.fillStyle = 'rgba(233,235,223,0.25)';
     ctx.font = '400 10px "IBM Plex Mono", monospace';
     ctx.textAlign = 'right';
-    ctx.fillText('拖动平移 · 滚轮缩放 · 点击节点看详解', W - 10, 14);
+    ctx.fillText('Drag to pan · Scroll to zoom · Click a node for details', W - 10, 14);
   }
 
   function pick(mx, my) {
@@ -238,7 +238,7 @@ function initTimeline() {
     detail.classList.add('show');
   }
 
-  // —— 鼠标交互 ——
+  // —— Mouse interaction ——
   let dragging = false, lastX = 0, moved = 0;
   canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; moved = 0; });
   window.addEventListener('mouseup', () => { dragging = false; });
@@ -257,7 +257,7 @@ function initTimeline() {
     }
   });
   canvas.addEventListener('click', e => {
-    if (moved > 5) return; // 拖拽不算点击
+    if (moved > 5) return; // a drag does not count as a click
     const rect = canvas.getBoundingClientRect();
     const h = pick(e.clientX - rect.left, e.clientY - rect.top);
     if (h !== null) { selected = h; showDetail(h); draw(); }
@@ -273,7 +273,7 @@ function initTimeline() {
     draw();
   }, { passive: false });
 
-  // —— 触屏 ——
+  // —— Touch ——
   let touches = null;
   canvas.addEventListener('touchstart', e => { touches = [...e.touches].map(t => t.clientX); }, { passive: true });
   canvas.addEventListener('touchmove', e => {
@@ -294,7 +294,7 @@ function initTimeline() {
     e.preventDefault();
   }, { passive: false });
 
-  // —— 图例开关 ——
+  // —— Legend toggles ——
   const legend = document.getElementById('tl-legend');
   TL_CATEGORIES.forEach((cat, c) => {
     const chip = document.createElement('button');
@@ -309,7 +309,7 @@ function initTimeline() {
     legend.appendChild(chip);
   });
 
-  // —— 时代跳转（带缓动动画） ——
+  // —— Era jump (with easing animation) ——
   let anim = null;
   function flyTo(yearCenter, scale) {
     const t0 = performance.now();

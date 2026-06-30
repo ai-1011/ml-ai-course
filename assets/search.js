@@ -1,9 +1,9 @@
 /* ============================================================
-   全站搜索（首页）
-   数据源：assets/search-index.json（构建命令见 PROGRESS.md，
-   新增/改名章节小节后需重建索引）。
-   纯前端子串匹配：章节标题 + h2 小节（可跳锚点）+ h3 关键词。
-   快捷键 “/” 聚焦搜索框。
+   Site-wide search (home page)
+   Data source: assets/search-index.json (build command in PROGRESS.md;
+   rebuild the index after adding or renaming chapter sections).
+   Pure front-end substring matching: chapter title + h2 sections (jump anchors) + h3 keywords.
+   Shortcut key "/" focuses the search box.
    ============================================================ */
 
 function initSiteSearch() {
@@ -26,7 +26,7 @@ function initSiteSearch() {
     const hits = [];
     for (const page of INDEX) {
       if (page.title.toLowerCase().includes(q)) {
-        hits.push({ title: page.title, sub: '章节', href: page.href });
+        hits.push({ title: page.title, sub: 'Chapter', href: page.href });
       }
       for (const s of page.sections) {
         if (s.text.toLowerCase().includes(q)) {
@@ -48,7 +48,7 @@ function initSiteSearch() {
     activeIdx = -1;
     if (!hits.length) {
       results.innerHTML = input.value.trim()
-        ? '<div class="sr-empty">没有匹配的章节或小节——试试更短的关键词（如「注意力」「LoRA」「量化」）</div>' : '';
+        ? '<div class="sr-empty">No matching chapters or sections — try a shorter keyword (such as "attention", "LoRA", or "quantization")</div>' : '';
       results.classList.toggle('show', !!input.value.trim());
       return;
     }

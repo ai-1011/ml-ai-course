@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 章 · 序列模型与注意力的诞生 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../../chapters/05-sequence-models.html" class="lang-switch">EN</a>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">chapter 05 / sequence-models · 预计学习时间 120 分钟 · Transformer 前最后一站</p>
+  <h1>序列模型<br>与<em>注意力</em>的诞生</h1>
+
+  <div class="audio-card bbox">
+    <span class="a-icon">🎙️</span>
+    <div>
+      <div class="a-label">AUDIO // 本章语音导读</div>
+      <audio controls preload="none" src="../audio/05-intro.m4a"></audio>
+    </div>
+  </div>
+
+  <div class="toc">
+    <div class="toc-title">本章目录</div>
+    <ol>
+      <li><a href="#sec1">序列为什么是新问题</a></li>
+      <li><a href="#sec2">RNN：把网络沿时间折叠</a></li>
+      <li><a href="#sec3">BPTT 与梯度的指数命运</a></li>
+      <li><a href="#sec4">LSTM：给记忆装上阀门</a></li>
+      <li><a href="#sec5">Seq2Seq 与固定向量瓶颈</a></li>
+      <li><a href="#sec6">注意力：让解码器学会回头看</a></li>
+      <li><a href="#sec7">交互实验室：注意力对齐热图</a></li>
+      <li><a href="#sec8">教师强制与曝光偏差</a></li>
+      <li><a href="#sec9">代码实战：手写 LSTM 单元</a></li>
+      <li><a href="#sec10">章节测验</a></li>
+    </ol>
+  </div>
+
+  <h2 id="sec1">序列为什么是新问题</h2>
+  <p>前四章的模型有个隐含假设：输入是<strong>定长</strong>的，且各维之间没有顺序（图像有空间结构，但尺寸固定）。语言、语音、时间序列打破了这两点：</p>
+  <ul>
+    <li><strong>变长</strong>：句子可以 3 个词也可以 300 个词，MLP 的固定输入维度直接报废。</li>
+    <li><strong>顺序即语义</strong>：「狗咬人」≠「人咬狗」。词袋（无序统计）丢失的正是关键信息。</li>
+    <li><strong>长程依赖</strong>：「<em>小明</em>……（中间隔 50 个词）……把伞递给了<strong>他</strong>」——理解「他」需要跨越 50 步的记忆。</li>
+  </ul>
+  <p>CNN 的答案是空间上的权重共享，序列模型的答案如出一辙：<strong>时间上的权重共享</strong>——同一组参数在每个时间步重复使用。这就是循环神经网络。</p>
+
+  <h2 id="sec2">RNN：把网络沿时间折叠</h2>
+  <p>RNN 维护一个隐藏状态 $\mathbf{h}_t$（网络的「工作记忆」），每读入一个词就更新一次：</p>
+  $$\mathbf{h}_t = \tanh\big(W_h \mathbf{h}_{t-1} + W_x \mathbf{x}_t + \mathbf{b}\big)$$
+  <p>同一组 $W_h, W_x$ 用于所有时间步——处理 3 个词和 300 个词用的都是这点参数（变长问题解决），且「位置 7 学到的规律」自动适用于位置 70（时间平移共享）。把循环按时间展开，RNN 就是一个<strong>深度等于序列长度、且每层共享权重</strong>的特殊深网络——这个视角是理解下一节灾难的钥匙。</p>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 01</span>
+    <div class="video-frame" data-yt="AsNTP8Kwu80"></div>
+    <div class="video-meta">
+      <div class="v-title">Recurrent Neural Networks (RNNs), Clearly Explained!!!</div>
+      <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">16:37</span></div>
+    </div>
+    <details class="video-guide" open>
+      <summary>观看指南</summary>
+      <ul>
+        <li><span class="ts">04:00</span> 沿时间展开（unroll）的画法——把循环看成共享权重的深网络。</li>
+        <li><span class="ts">10:30</span> 同一个权重在展开图里出现 N 次意味着什么——为 BPTT 的连乘埋伏笔。</li>
+        <li><span class="ts">13:30</span> 梯度爆炸/消失的直观演示——下一节我们给出严格推导。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec3">BPTT 与梯度的指数命运</h2>
+  <p>训练 RNN 用的还是反向传播，只是沿展开的时间轴回传，得名 BPTT（Backpropagation Through Time）。问题藏在「远距离信用分配」里：第 $t$ 步的损失对 $k$ 步之前隐藏状态的梯度，由链式法则：</p>
+  $$\frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k} = \prod_{i=k+1}^{t} \frac{\partial \mathbf{h}_i}{\partial \mathbf{h}_{i-1}} = \prod_{i=k+1}^{t} W_h^\top\, \text{diag}\big(\tanh'(\mathbf{z}_i)\big)$$
+  <p><strong>同一个矩阵 $W_h$ 连乘 $t-k$ 次</strong>。设其最大奇异值为 $\sigma_{\max}$：$\sigma_{\max} < 1$ 时梯度随距离<strong>指数消失</strong>——50 步外的「小明」对当前梯度的影响约等于零，长程依赖学不到；$\sigma_{\max} > 1$ 时<strong>指数爆炸</strong>——损失变 NaN。和第 3 章深度方向的梯度消失同源，但更恶劣：深网络各层是不同矩阵，运气可以互相抵消；RNN 是<strong>同一个矩阵自乘</strong>，命运完全由 $W_h$ 的谱决定，没有侥幸。</p>
+  <div class="note">爆炸有个简单粗暴的工程解：<strong>梯度裁剪</strong>——梯度范数超过阈值 $c$ 就整体缩放 $\mathbf{g} \leftarrow c\,\mathbf{g}/\|\mathbf{g}\|$（方向不变、模长封顶）。至今训练 LLM 仍然标配（典型 $c{=}1.0$，你会在第 7 章的训练配置里再见到它）。但消失没有这种贴膏药的解法——信号没了就是没了，需要动手术改架构。</div>
+
+  <h2 id="sec4">LSTM：给记忆装上阀门</h2>
+  <p>LSTM（1997）的手术方案：在 $\mathbf{h}_t$ 之外增设一条<strong>细胞状态</strong> $\mathbf{c}_t$——专用的长期记忆传送带，并用三个可学习的「门」控制读写。门就是一个 sigmoid 输出的 0~1 向量，逐元素相乘实现「软开关」：</p>
+  $$\mathbf{f}_t = \sigma(W_f [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_f) \qquad \text{遗忘门：旧记忆保留多少}$$
+  $$\mathbf{i}_t = \sigma(W_i [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_i), \qquad \tilde{\mathbf{c}}_t = \tanh(W_c [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_c) \qquad \text{输入门：新信息写入多少}$$
+  $$\boxed{\ \mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t\ } \qquad \text{细胞状态更新}$$
+  $$\mathbf{o}_t = \sigma(W_o [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_o), \qquad \mathbf{h}_t = \mathbf{o}_t \odot \tanh(\mathbf{c}_t) \qquad \text{输出门：暴露多少给本步输出}$$
+  <p>盯住方框里的更新式：$\mathbf{c}_t$ 的主干是<strong>加法</strong>。求梯度 $\frac{\partial \mathbf{c}_t}{\partial \mathbf{c}_{t-1}} = \text{diag}(\mathbf{f}_t)$——不再有 $W_h$ 连乘！只要遗忘门学会保持开启（$f \approx 1$），梯度就能沿细胞状态无衰减地流过几百步。</p>
+  <div class="insight">认出来了吗？$\mathbf{c}_t = \mathbf{f}\odot\mathbf{c}_{t-1} + \cdots$ 与 ResNet 的 $y = x + F(x)$ 是<strong>同一个思想</strong>：用加法主干替代乘法链，给梯度修高速公路。LSTM（1997）比 ResNet（2015）早了 18 年发现它——深度学习史上最重要的设计模式（恒等捷径）在时间维和深度维各被独立发明一次。GRU（2014）是它的精简版：两个门、无独立细胞状态、参数少 1/4，效果通常打平——工程上「更简单且不差」就是赢。</div>
+
+  <div class="video-card bbox">
+    <span class="v-tag">VIDEO 02</span>
+    <div class="video-frame" data-yt="YCzL96nL7j0"></div>
+    <div class="video-meta">
+      <div class="v-title">Long Short-Term Memory (LSTM), Clearly Explained</div>
+      <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">20:44</span></div>
+    </div>
+    <details class="video-guide">
+      <summary>观看指南</summary>
+      <ul>
+        <li><span class="ts">05:00</span> 三个门的逐步拆解——配合本章公式逐门对照。</li>
+        <li><span class="ts">12:00</span> 用具体数字跑一遍记忆的写入与遗忘。</li>
+        <li><span class="ts">17:30</span> 为什么细胞状态那条「直线」是长程记忆的关键——加法主干的可视化。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="sec5">Seq2Seq 与固定向量瓶颈</h2>
+  <p>2014 年的 Seq2Seq 把两个 LSTM 接力，解决「输入输出都是变长序列」的任务（翻译、摘要）：<strong>编码器</strong>读完源句，把全部理解压进最后一个隐藏状态 $\mathbf{h}_{enc}$；<strong>解码器</strong>以它为初始状态，逐词生成目标句。优雅，但有个先天残疾：</p>
+  <div class="warn"><strong>固定向量瓶颈</strong>：无论源句 3 个词还是 100 个词，全部信息都要挤进同一个（如 512 维的）向量。实测翻译质量随句长明显衰减——长句的开头在编码结束时已被「冲淡」。这不是容量调大能根治的：问题在于「读完才动笔，且只许带一张小抄」的流程本身。人类译者不是这样工作的——他们随时回头看原文。</div>
+
+  <h2 id="sec6">注意力：让解码器学会回头看</h2>
+  <p>Bahdanau 注意力（2015）就是给解码器这个权利。编码器保留<strong>每个位置</strong>的隐藏状态 $\mathbf{h}_1,\dots,\mathbf{h}_n$（不再只留最后一个）；解码器生成第 $t$ 个词之前，做三步：</p>
+  <p><strong>① 打分</strong>——拿当前解码状态 $\mathbf{s}_{t-1}$ 去问每个源位置「你和我现在要生成的东西相关吗」：</p>
+  $$e_{tj} = \mathbf{v}^\top \tanh\big(W_s \mathbf{s}_{t-1} + W_h \mathbf{h}_j\big) \qquad j = 1,\dots,n$$
+  <p><strong>② 归一化</strong>——softmax 把分数变成权重（和为 1）：</p>
+  $$\alpha_{tj} = \frac{\exp(e_{tj})}{\sum_{k} \exp(e_{tk})}$$
+  <p><strong>③ 加权汇总</strong>——按权重混合所有源位置的信息，得到本步专属的上下文向量：</p>
+  $$\mathbf{c}_t = \sum_{j=1}^{n} \alpha_{tj}\, \mathbf{h}_j$$
+  <p>瓶颈消失了：每生成一个词，解码器都<strong>现场定制</strong>一份源句摘要。生成「yesterday」时 $\alpha$ 集中在「昨天」，生成「park」时集中在「公园」——对齐是从翻译数据里自己学出来的，没有任何人工词典。</p>
+  <div class="note">用检索的语言重述这三步：解码状态是一个<strong>查询（query）</strong>，源位置状态既当被匹配的<strong>键（key）</strong>又当被取用的<strong>值（value）</strong>——注意力本质上是一次<strong>可微分的软检索</strong>。把 query/key/value 拆成三个独立投影、把打分简化成点积、再让序列「自己查自己」，就是第 6 章的 self-attention。你已经站在 Transformer 的门口了。</div>
+
+  <h2 id="sec7">交互实验室：注意力对齐热图</h2>
+  <p>下面是一个模拟训练好的注意力模型（中→英）。<strong>必做实验：① 悬停「yesterday」</strong>——它的注意力越过整个句子对齐到第 2 个词「昨天」（中英语序不同，这正是注意力优于「按位置对齐」的地方）；<strong>② 悬停「the」</strong>——虚词没有明确对应，注意力弥散——模型表达「不确定」的方式；<strong>③ 把温度拉到 0.1</strong>——软对齐退化成硬指针；<strong>拉到 5</strong>——退化成均匀平均（≈ 没有注意力的 Seq2Seq）。温度就是第 2 章 softmax 那个 $T$，在第 9 章 LLM 采样里你会第三次遇到它。</p>
+
+  <div class="playground bbox">
+    <h4>attention.align(zh→en)</h4>
+    <p class="pg-hint">悬停/点击英文词 · 中文词的高亮深浅 = 注意力权重 α · 柱状图显示精确数值</p>
+    <div id="attn-lab"></div>
+  </div>
+
+  <details class="think">
+    <summary>注意力机制把解码每个词的计算量从 O(1) 变成了 O(n)（要对全部 n 个源位置打分）。这个代价在 Transformer 里会变成什么？值得吗？</summary>
+    <div class="answer">变成著名的 $O(n^2)$：self-attention 中 n 个位置每个都要对其余所有位置打分。这是 Transformer 上下文长度昂贵的根源（也催生了第 7 章会提的线性注意力/混合架构这条研究线）。但历史的回答是：值得——因为换来的是①任意两位置一步直达（最长梯度路径从 O(n) 降到 O(1)，长程依赖彻底解决）；②所有位置可并行计算（RNN 必须串行等 h_{t-1}，GPU 利用率天差地别）。「多花算力买并行和直达」正是 scaling 时代最划算的交易——序章《苦涩的教训》再次应验。</div>
+  </details>
+
+  <h2 id="sec8">教师强制与曝光偏差</h2>
+  <p>训练 Seq2Seq 时有个微妙选择：解码器第 $t$ 步的输入用什么？用模型上一步<strong>自己的输出</strong>——错一个词，后面全在垃圾上训练，且无法并行；所以实践用<strong>教师强制（teacher forcing）</strong>：训练时永远喂真实的上一个词。代价是<strong>曝光偏差（exposure bias）</strong>：模型在训练中从未见过自己的错误，推理时一旦走错就进入完全陌生的状态分布，错误滚雪球。</p>
+  <p>这个 2015 年的老问题在 LLM 时代依然活着：GPT 预训练就是大规模教师强制（每个位置都以真实前文为条件），幻觉的雪球效应与之相关；而第 8 章的 RLHF/RLVR 之所以有效，部分原因恰恰是强化学习<strong>让模型在自己生成的轨迹上接受训练</strong>——可以视为对曝光偏差的系统性修复。一根线索，牵了十年。</p>
+
+  <h2 id="sec9">代码实战：手写 LSTM 单元</h2>
+  <span class="code-label">python · lstm_cell_from_scratch.py</span>
+  <pre><code>import torch, torch.nn as nn
+
+class LSTMCell(nn.Module):
+    """四组门计算合并成一个大矩阵乘（工程标准做法），逐行对应 §4 公式"""
+    def __init__(self, d_in, d_h):
+        super().__init__()
+        self.W = nn.Linear(d_in + d_h, 4 * d_h)   # f, i, c̃, o 一次算完
+        self.d_h = d_h
+
+    def forward(self, x, h, c):
+        z = self.W(torch.cat([x, h], dim=-1))
+        f, i, c_tilde, o = z.chunk(4, dim=-1)
+        f = torch.sigmoid(f)          # 遗忘门
+        i = torch.sigmoid(i)          # 输入门
+        c_tilde = torch.tanh(c_tilde) # 候选记忆
+        o = torch.sigmoid(o)          # 输出门
+        c = f * c + i * c_tilde       # ★ 加法主干：时间维的残差连接
+        h = o * torch.tanh(c)
+        return h, c
+
+# 跑一个变长序列，验证状态形状
+cell = LSTMCell(d_in=32, d_h=64)
+h = torch.zeros(1, 64); c = torch.zeros(1, 64)
+for t in range(100):                  # 100 步后梯度依然能流回 t=0（拜加法主干所赐）
+    h, c = cell(torch.randn(1, 32), h, c)
+print(h.shape, c.shape)               # torch.Size([1, 64]) ×2
+
+# 生产中直接用 nn.LSTM（内部 cuDNN 融合实现，快一个数量级）：
+# rnn = nn.LSTM(input_size=32, hidden_size=64, num_layers=2, batch_first=True)</code></pre>
+
+  <h2 id="sec10">章节测验</h2>
+  <div class="quiz" data-quiz-id="ch5"></div>
+
+  <div class="chapter-nav">
+    <a href="04-cnn-vision.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 4 章 · CNN 与计算机视觉</div></a>
+    <a href="06-transformer.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 6 章 · Transformer 架构深度解析（迭代中…）</div></a>
+  </div>
+</div>
+
+<script>
+window.QUIZ_DATA = [
+  {
+    q: "RNN 解决变长输入的机制，与 CNN 解决图像参数爆炸的机制，共同点是？",
+    opts: [
+      "都使用池化",
+      "权重共享：CNN 在空间位置间共享，RNN 在时间步间共享",
+      "都使用 tanh 激活",
+      "都需要固定输入尺寸"
+    ],
+    a: 1,
+    explain: "同一组 (W_h, W_x) 用于每个时间步——参数量与序列长度无关，且「某位置学到的规律」自动迁移到其他位置。归纳偏置的又一案例：CNN 编码空间平移规律，RNN 编码时间平移规律。"
+  },
+  {
+    q: "RNN 的梯度消失比深度 MLP 的更难缠，根本原因是？",
+    opts: [
+      "RNN 的序列更长",
+      "BPTT 中是同一个矩阵 W_h 自乘 t−k 次，命运完全由其最大奇异值决定，不像多层不同矩阵可能互相抵消",
+      "RNN 不能用 ReLU",
+      "RNN 的损失函数不同"
+    ],
+    a: 1,
+    explain: "∂h_t/∂h_k = ∏ W_hᵀ diag(tanh′)：σ_max<1 指数消失、>1 指数爆炸，没有「不同层运气抵消」的可能。这就是为什么普通 RNN 实际记忆距离只有 10-20 步。"
+  },
+  {
+    q: "梯度裁剪 g ← c·g/‖g‖ 能解决什么、不能解决什么？",
+    opts: [
+      "能解决梯度爆炸（封顶模长保方向），不能解决梯度消失（信号没了无法凭空恢复）",
+      "两者都能解决",
+      "能解决消失，不能解决爆炸",
+      "两者都不能解决，只是加速收敛"
+    ],
+    a: 0,
+    explain: "裁剪是对「数值过大」的外科手术，LLM 训练至今标配（典型阈值 1.0）。但消失意味着远处的梯度信息本身趋近于零，裁剪无信号可放大——必须改架构（LSTM 的加法主干/注意力的一步直达）。"
+  },
+  {
+    q: "LSTM 细胞状态更新 c_t = f⊙c_{t-1} + i⊙c̃_t 能缓解梯度消失，关键在于？",
+    opts: [
+      "sigmoid 门的导数更大",
+      "∂c_t/∂c_{t-1} = diag(f_t)：加法主干消去了 W_h 连乘，遗忘门≈1 时梯度近乎无衰减流过",
+      "参数比 RNN 多",
+      "tanh 被换成了 ReLU"
+    ],
+    a: 1,
+    explain: "梯度沿细胞状态回传时只乘逐元素的门值（可学习地保持≈1），不再反复穿过权重矩阵。与 ResNet 的 ∂y/∂x = ∂F/∂x + I 是同一设计模式——恒等/加法主干，在时间维早了 18 年。"
+  },
+  {
+    q: "Seq2Seq 的「固定向量瓶颈」指的是？",
+    opts: [
+      "解码器的词表太小",
+      "无论源句多长，编码器都要把全部信息压进一个固定维度的向量，长句信息必然丢失",
+      "训练数据不足",
+      "LSTM 的隐藏层太浅"
+    ],
+    a: 1,
+    explain: "100 个词和 3 个词共享同一个 512 维「小抄」，实测翻译质量随句长显著下降。注意力的解法不是把小抄变大，而是改流程：允许解码时随时回头查原文——每步现场定制上下文。"
+  },
+  {
+    q: "Bahdanau 注意力三步曲（打分→softmax→加权和）用检索语言重述，正确的是？",
+    opts: [
+      "解码状态是 value，源状态是 query",
+      "解码状态是 query，源状态同时充当 key（被打分匹配）和 value（被加权取用）——一次可微分的软检索",
+      "源状态是 query，解码状态是 key",
+      "三者都是同一个向量"
+    ],
+    a: 1,
+    explain: "「我现在要什么」（query=s_{t-1}）去匹配「每个位置有什么」（key=h_j），按匹配度取用内容（value=h_j）。把 Q/K/V 拆成三个独立投影 + 点积打分 + 序列自查自己 = 第 6 章的 self-attention。"
+  },
+  {
+    q: "实验室里生成「the」时注意力弥散（没有主导的源词），最合理的解读是？",
+    opts: [
+      "模型训练失败",
+      "英文虚词在中文源句中常无显式对应，弥散分布是模型表达「此词主要由目标语言语法决定」的合理方式",
+      "温度设置错误",
+      "数据有噪声"
+    ],
+    a: 1,
+    explain: "注意力权重是模型的内部工作痕迹：尖锐=强对齐（实词），弥散=弱对齐（功能词靠语言模型本身生成）。读注意力图是早期 NLP 可解释性的起点——但注意：后续研究表明注意力≠完整解释，权重高未必是因果上重要。"
+  },
+  {
+    q: "教师强制带来的「曝光偏差」是指？",
+    opts: [
+      "模型对训练数据过拟合",
+      "训练时永远以真实前文为条件、从未见过自己的错误，推理时一旦出错就进入陌生分布，错误滚雪球",
+      "训练数据曝光给了测试集",
+      "学习率衰减太快"
+    ],
+    a: 1,
+    explain: "GPT 预训练本质是大规模教师强制，同样继承此问题（与幻觉的累积有关）。第 8 章 RLHF/RLVR 的深层价值之一：让模型在自己生成的轨迹上接受奖励/惩罚，系统性弥合训练与推理的分布差。"
+  }
+];
+</script>
+<script src="../assets/app.js"></script>
+<script src="../assets/attention.js"></script>
+</body>
+</html>

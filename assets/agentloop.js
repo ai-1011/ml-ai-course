@@ -1,9 +1,9 @@
 /* ============================================================
-   第 11 章 — Agent 循环模拟器
-   步进播放两条手工编排的真实感轨迹：
-   ① 天气+邮件（含条件分支：查到下雨才发邮件）
-   ② 订单退款（含工具报错 → Agent 自主修正重试）
-   每一步渲染为卡片：🧠思考 / 🔧工具调用 / 📥观察 / ✅最终答复
+   Chapter 11 — Agent Loop Simulator
+   Step through two hand-authored, realistic traces:
+   ① Weather + email (with a conditional branch: only send email if rain is found)
+   ② Order refund (with a tool error → agent self-corrects and retries)
+   Each step renders as a card: 🧠 Thought / 🔧 Tool call / 📥 Observation / ✅ Final answer
    ============================================================ */
 
 function initAgentLoopLab() {
@@ -12,48 +12,48 @@ function initAgentLoopLab() {
 
   const TRACES = {
     weather: {
-      name: '查天气→条件分支→发邮件',
+      name: 'Check weather → conditional branch → send email',
       steps: [
-        { k: 'user', text: '明天团队要在奥森公园团建，帮我看下天气，如果下雨就给大家发邮件改到室内场地。' },
-        { k: 'think', text: '任务有两步依赖：先查天气，根据结果决定是否发邮件。不能并行——邮件内容取决于天气结果。先调用天气工具。' },
-        { k: 'tool', name: 'get_weather', args: { city: '北京', date: '2026-06-13' } },
-        { k: 'obs', text: '{ "condition": "中雨", "precip_prob": 0.86, "temp": "18-22°C" }' },
-        { k: 'think', text: '降水概率 86%，触发用户设定的条件「如果下雨」。需要发邮件通知改室内。收件人是「团队」——上下文里没有具体邮箱，但工具列表里有 list_team_members 可以查。' },
+        { k: 'user', text: 'The team is doing an offsite at Olympic Forest Park tomorrow. Check the weather for me, and if it rains, email everyone to move it to an indoor venue.' },
+        { k: 'think', text: 'The task has a two-step dependency: first check the weather, then decide whether to send an email based on the result. These can\'t run in parallel — the email content depends on the weather result. Call the weather tool first.' },
+        { k: 'tool', name: 'get_weather', args: { city: 'Beijing', date: '2026-06-13' } },
+        { k: 'obs', text: '{ "condition": "moderate rain", "precip_prob": 0.86, "temp": "18-22°C" }' },
+        { k: 'think', text: 'Precipitation probability is 86%, which triggers the user\'s condition "if it rains." I need to send an email about moving indoors. The recipients are "the team" — there are no specific addresses in the context, but list_team_members is in the tool list and can look them up.' },
         { k: 'tool', name: 'list_team_members', args: { group: 'default' } },
         { k: 'obs', text: '[ "li@co.com", "wang@co.com", "zhao@co.com" ]' },
-        { k: 'tool', name: 'send_email', args: { to: ['li@co.com', 'wang@co.com', 'zhao@co.com'], subject: '团建改期通知：明天有雨，改室内场地', body: '明天北京中雨（降水概率86%），团建改到室内场地，时间不变…' } },
+        { k: 'tool', name: 'send_email', args: { to: ['li@co.com', 'wang@co.com', 'zhao@co.com'], subject: 'Offsite update: rain tomorrow, moving to indoor venue', body: 'Moderate rain in Beijing tomorrow (86% chance of precipitation). The offsite is moving to an indoor venue; the time is unchanged…' } },
         { k: 'obs', text: '{ "status": "sent", "message_id": "m-7c21" }' },
-        { k: 'done', text: '已查到明天北京中雨（降水概率 86%），并已邮件通知全部 3 位团队成员改到室内场地。' },
+        { k: 'done', text: 'Found moderate rain in Beijing tomorrow (86% chance of precipitation), and emailed all 3 team members about moving to an indoor venue.' },
       ],
-      note: '注意第 5 步：Agent 发现信息缺口（不知道谁是「团队」）后自主补查——这是「循环」相对「固定管线」的本质优势：每一步的决策都基于最新观察。'
+      note: 'Note step 5: after spotting an information gap (not knowing who "the team" is), the agent looks it up on its own — this is the fundamental advantage of a "loop" over a "fixed pipeline": every step\'s decision is based on the latest observation.'
     },
     refund: {
-      name: '订单退款（工具报错→自主修正）',
+      name: 'Order refund (tool error → self-correction)',
       steps: [
-        { k: 'user', text: '帮订单 20260612-88 申请退款，理由是商品瑕疵。' },
-        { k: 'think', text: '直接调用退款工具，参数：订单号和理由。' },
-        { k: 'tool', name: 'create_refund', args: { order_id: '20260612-88', reason: '商品瑕疵' } },
+        { k: 'user', text: 'Request a refund for order 20260612-88; the reason is a defective product.' },
+        { k: 'think', text: 'Call the refund tool directly with the parameters: order ID and reason.' },
+        { k: 'tool', name: 'create_refund', args: { order_id: '20260612-88', reason: 'defective product' } },
         { k: 'obs', text: '❌ Error 422: invalid order_id format — expected "ORD-" prefix (e.g. ORD-20260612-88)', error: true },
-        { k: 'think', text: '工具报错：订单号需要 ORD- 前缀。这是格式问题不是业务失败——修正参数重试，而不是放弃或编造结果。' },
-        { k: 'tool', name: 'create_refund', args: { order_id: 'ORD-20260612-88', reason: '商品瑕疵' } },
-        { k: 'obs', text: '{ "status": "pending_review", "refund_id": "RF-3309", "eta": "3-5 个工作日" }' },
-        { k: 'done', text: '退款已提交（单号 RF-3309），状态为待审核，预计 3-5 个工作日原路退回。注：首次提交因订单号格式被拒，已自动修正为 ORD- 前缀重试成功。' },
+        { k: 'think', text: 'The tool returned an error: the order ID needs an ORD- prefix. This is a format issue, not a business failure — fix the parameter and retry, rather than giving up or fabricating a result.' },
+        { k: 'tool', name: 'create_refund', args: { order_id: 'ORD-20260612-88', reason: 'defective product' } },
+        { k: 'obs', text: '{ "status": "pending_review", "refund_id": "RF-3309", "eta": "3-5 business days" }' },
+        { k: 'done', text: 'The refund has been submitted (ID RF-3309), status pending review, expected to be returned to the original payment method in 3-5 business days. Note: the first submission was rejected due to the order ID format; it was automatically corrected to the ORD- prefix and retried successfully.' },
       ],
-      note: '错误恢复是 Agent 可靠性的分水岭：把报错当观察（信息）而不是终点。同样重要的是最终答复里如实汇报了重试过程——可信 Agent 不隐藏波折。'
+      note: 'Error recovery is the dividing line for agent reliability: treat an error as an observation (information), not an endpoint. Equally important, the final answer honestly reports the retry — a trustworthy agent doesn\'t hide the bumps along the way.'
     },
     multi: {
-      name: '多智能体编排（Orchestrator-Worker）',
+      name: 'Multi-agent orchestration (Orchestrator-Worker)',
       steps: [
-        { k: 'user', text: '调研 PixelKit 和 SpriteForge 这两个像素画工具的定价与 AI 功能，给我一页对比结论。' },
-        { k: 'think', text: '两个调研对象相互独立——适合并行派发子代理（第 8 节：读多写少的任务并行收益大）。每个子代理在自己干净的上下文里深挖，只带回结论；我保留主上下文做最终汇总。' },
-        { k: 'tool', name: 'spawn_subagent', args: { task: '调研 PixelKit：定价档位、AI 生成功能、目标用户。输出≤200字结论+来源', isolation: 'clean_context' } },
-        { k: 'tool', name: 'spawn_subagent', args: { task: '调研 SpriteForge：同样维度。输出≤200字结论+来源', isolation: 'clean_context' } },
-        { k: 'obs', text: '子代理A（耗时42s，烧掉自己的31K token，只返回结论）：PixelKit $9/月起，AI 功能限文生图模板，主打休闲创作者…' },
-        { k: 'obs', text: '子代理B：SpriteForge $24/月起，AI 支持动画帧补间+风格迁移，面向独立游戏开发者…注：其官网称「即将推出」的功能未计入' },
-        { k: 'think', text: '两份结论维度对齐，无冲突。注意子代理B标注了「即将推出≠已有」——汇总时保留这个限定，不夸大。开始合成对比页。' },
-        { k: 'done', text: '对比结论：两者定位错开——PixelKit 低价面向休闲用户（$9/月，AI 限模板生成）；SpriteForge 专业向（$24/月，AI 含帧补间），适合对标的是后者。详细对比表与来源链接如下…' },
+        { k: 'user', text: 'Research the pricing and AI features of the two pixel-art tools PixelKit and SpriteForge, and give me a one-page comparison.' },
+        { k: 'think', text: 'The two research targets are independent of each other — a good fit for dispatching subagents in parallel (Section 8: read-heavy, write-light tasks gain a lot from parallelism). Each subagent digs deep in its own clean context and returns only the conclusion; I keep the main context for the final summary.' },
+        { k: 'tool', name: 'spawn_subagent', args: { task: 'Research PixelKit: pricing tiers, AI generation features, target users. Output a ≤200-word conclusion + sources', isolation: 'clean_context' } },
+        { k: 'tool', name: 'spawn_subagent', args: { task: 'Research SpriteForge: same dimensions. Output a ≤200-word conclusion + sources', isolation: 'clean_context' } },
+        { k: 'obs', text: 'Subagent A (took 42s, burned 31K of its own tokens, returns only the conclusion): PixelKit starts at $9/month, AI features limited to text-to-image templates, aimed at casual creators…' },
+        { k: 'obs', text: 'Subagent B: SpriteForge starts at $24/month, AI supports animation in-betweening + style transfer, aimed at indie game developers… Note: features its website labels "coming soon" are not counted.' },
+        { k: 'think', text: 'The two conclusions align on the same dimensions with no conflicts. Note that subagent B flagged "coming soon ≠ available" — keep that qualifier in the summary and don\'t overstate. Now synthesize the comparison page.' },
+        { k: 'done', text: 'Comparison: the two are positioned differently — PixelKit is low-cost and aimed at casual users ($9/month, AI limited to template generation); SpriteForge is professional-grade ($24/month, AI includes in-betweening), making it the better fit if you need a benchmark. Detailed comparison table and source links below…' },
       ],
-      note: '注意主代理的上下文始终干净：两个子代理各烧了几万 token 的搜索与阅读，但主上下文只收到两段结论——这就是 §8 说的「多代理的第一性理由是突破单一上下文承载力」。'
+      note: 'Note that the main agent\'s context stays clean throughout: the two subagents each burned tens of thousands of tokens searching and reading, but the main context received only two short conclusions — this is exactly what §8 calls "the first-principles reason for multiple agents is breaking past the capacity of a single context."'
     },
   };
 
@@ -61,13 +61,13 @@ function initAgentLoopLab() {
 
   root.innerHTML = `
     <div class="pg-controls">
-      <label>任务 <select id="ag-trace">
+      <label>Task <select id="ag-trace">
         <option value="weather">${TRACES.weather.name}</option>
         <option value="refund">${TRACES.refund.name}</option>
         <option value="multi">${TRACES.multi.name}</option>
       </select></label>
-      <button id="ag-next">▶ 下一步</button>
-      <button id="ag-reset" class="secondary">重置</button>
+      <button id="ag-next">▶ Next step</button>
+      <button id="ag-reset" class="secondary">Reset</button>
       <span id="ag-pos" style="font-family:var(--font-mono);font-size:12px;color:var(--paper-dim)"></span>
     </div>
     <div id="ag-feed" style="margin-top:14px"></div>
@@ -79,20 +79,20 @@ function initAgentLoopLab() {
     const div = document.createElement('div');
     div.className = 'ag-card';
     if (s.k === 'user') {
-      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)">👤 用户</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--cyan)">👤 User</div><div>${s.text}</div>`;
     } else if (s.k === 'think') {
       div.classList.add('ag-think');
-      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)">🧠 思考（模型输出的推理 token）</div><div style="color:#c4c7b8">${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--paper-dim)">🧠 Thought (the model's reasoning tokens)</div><div style="color:#c4c7b8">${s.text}</div>`;
     } else if (s.k === 'tool') {
       div.classList.add('ag-tool');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">🔧 工具调用</div>
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">🔧 Tool call</div>
         <pre style="margin:6px 0 0;padding:10px 14px"><code>${s.name}(${JSON.stringify(s.args, null, 2).replace(/[{}]/g, '').trim()})</code></pre>`;
     } else if (s.k === 'obs') {
-      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}">📥 观察（工具返回，进入下一轮上下文）</div>
+      div.innerHTML = `<div class="ag-head" style="color:${s.error ? 'var(--red)' : 'var(--amber)'}">📥 Observation (tool output, fed into the next context)</div>
         <code style="display:block;padding:8px 12px;margin-top:6px;${s.error ? 'color:var(--red);border-color:rgba(239,123,109,0.4)' : ''}">${s.text}</code>`;
     } else {
       div.classList.add('ag-done');
-      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">✅ 最终答复</div><div>${s.text}</div>`;
+      div.innerHTML = `<div class="ag-head" style="color:var(--signal)">✅ Final answer</div><div>${s.text}</div>`;
     }
     return div;
   }
@@ -111,7 +111,7 @@ function initAgentLoopLab() {
   document.getElementById('ag-next').addEventListener('click', () => { step++; render(); });
   document.getElementById('ag-reset').addEventListener('click', () => { step = 0; render(); });
 
-  step = 1; // 默认展示用户消息
+  step = 1; // show the user message by default
   render();
 }
 

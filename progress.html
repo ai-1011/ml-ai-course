@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>学习进度与错题本 — 潜空间实验室</title>
+<title>Progress & Mistake Log — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -42,38 +42,39 @@
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="progress.html">~/学习进度</a>
-  <a href="index.html">~/课程主页</a>
+  <a href="zh/progress.html" class="lang-switch">中文</a>
+  <a href="progress.html">~/progress</a>
+  <a href="index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">progress · 数据来自本浏览器 localStorage，仅存在本机</p>
-  <h1>学习进度<br>与<em>错题本</em></h1>
+  <p class="subtitle" style="margin-top:48px">progress · data comes from this browser's localStorage and stays on this machine only</p>
+  <h1>Progress<br>&<em>Mistake Log</em></h1>
 
   <div class="pr-summary" id="pr-summary"></div>
   <div id="pr-list"></div>
 
-  <div class="note">错题号点击章节标题回到对应页面，重做前可先读该题解析。「重做测验」会同时清除该章错题记录。学习建议：错题集中的章节优先回看正文对应小节，而不是只重做题目。</div>
+  <div class="note">Click a chapter title next to a missed question to return to that page; read the question's explanation before retrying. "Retake quiz" also clears that chapter's mistake records. Study tip: for chapters where mistakes cluster, revisit the relevant section of the main text first rather than simply redoing the questions.</div>
 </div>
 
 <script src="assets/app.js"></script>
 <script>
 (function () {
   const CHAPTERS = [
-    { id: 'ch0',  num: '00', title: '序章 · AI 七十年', href: 'chapters/00-history.html' },
-    { id: 'ch1',  num: '01', title: '机器学习入门与核心概念', href: 'chapters/01-ml-foundations.html' },
-    { id: 'ch2',  num: '02', title: '经典机器学习算法', href: 'chapters/02-classical-ml.html' },
-    { id: 'ch3',  num: '03', title: '深度学习基础', href: 'chapters/03-deep-learning.html' },
-    { id: 'ch4',  num: '04', title: 'CNN 与计算机视觉', href: 'chapters/04-cnn-vision.html' },
-    { id: 'ch5',  num: '05', title: '序列模型与注意力的诞生', href: 'chapters/05-sequence-models.html' },
-    { id: 'ch6',  num: '06', title: 'Transformer 架构深度解析', href: 'chapters/06-transformer.html' },
-    { id: 'ch7',  num: '07', title: 'LLM I：预训练', href: 'chapters/07-llm-pretraining.html' },
-    { id: 'ch8',  num: '08', title: 'LLM II：对齐与微调', href: 'chapters/08-llm-alignment.html' },
-    { id: 'ch9',  num: '09', title: 'LLM 推理与部署', href: 'chapters/09-llm-inference.html' },
-    { id: 'ch10', num: '10', title: 'RAG 与向量检索', href: 'chapters/10-rag.html' },
-    { id: 'ch11', num: '11', title: 'Agentic AI 系统设计', href: 'chapters/11-agentic-ai.html' },
-    { id: 'ch12', num: '12', title: '多模态与前沿', href: 'chapters/12-frontier.html' },
-    { id: 'ch13', num: '13', title: '实战 · 小模型后训练', href: 'chapters/13-finetune-in-practice.html' },
+    { id: 'ch0',  num: '00', title: 'Prologue · Seventy Years of AI', href: 'chapters/00-history.html' },
+    { id: 'ch1',  num: '01', title: 'Getting Started with Machine Learning: Core Concepts', href: 'chapters/01-ml-foundations.html' },
+    { id: 'ch2',  num: '02', title: 'Classical Machine Learning Algorithms', href: 'chapters/02-classical-ml.html' },
+    { id: 'ch3',  num: '03', title: 'Deep Learning Foundations', href: 'chapters/03-deep-learning.html' },
+    { id: 'ch4',  num: '04', title: 'CNNs and Computer Vision', href: 'chapters/04-cnn-vision.html' },
+    { id: 'ch5',  num: '05', title: 'Sequence Models and the Birth of Attention', href: 'chapters/05-sequence-models.html' },
+    { id: 'ch6',  num: '06', title: 'A Deep Dive into the Transformer Architecture', href: 'chapters/06-transformer.html' },
+    { id: 'ch7',  num: '07', title: 'LLMs I: Pretraining', href: 'chapters/07-llm-pretraining.html' },
+    { id: 'ch8',  num: '08', title: 'LLMs II: Alignment and Fine-Tuning', href: 'chapters/08-llm-alignment.html' },
+    { id: 'ch9',  num: '09', title: 'LLM Inference and Deployment', href: 'chapters/09-llm-inference.html' },
+    { id: 'ch10', num: '10', title: 'RAG and Vector Retrieval', href: 'chapters/10-rag.html' },
+    { id: 'ch11', num: '11', title: 'Agentic AI System Design', href: 'chapters/11-agentic-ai.html' },
+    { id: 'ch12', num: '12', title: 'Multimodality and the Frontier', href: 'chapters/12-frontier.html' },
+    { id: 'ch13', num: '13', title: 'Hands-On · Post-Training a Small Model', href: 'chapters/13-finetune-in-practice.html' },
   ];
   const TOTALS = { ch0: 6, ch1: 8, ch2: 8, ch3: 8, ch4: 8, ch5: 8, ch6: 10, ch7: 9, ch8: 9, ch9: 9, ch10: 9, ch11: 13, ch12: 9, ch13: 8 };
 
@@ -85,7 +86,7 @@
     sumTotal += total;
     let meta = null;
     try { meta = JSON.parse(localStorage.getItem(`mlcourse-quiz-${ch.id}-meta`) || 'null'); } catch (e) {}
-    // 旧数据兼容：只有答案没有 meta 时显示进度、提示重做获取错题
+    // Legacy-data compatibility: when only answers exist without meta, show progress and prompt a retake to capture mistakes
     let answersOnly = 0;
     if (!meta) {
       try { answersOnly = Object.keys(JSON.parse(localStorage.getItem(`mlcourse-quiz-${ch.id}`) || '{}')).length; } catch (e) {}
@@ -101,10 +102,10 @@
     const pct = Math.round(done / total * 100);
     const full = done >= total;
     let stats;
-    if (!done) stats = '<span style="opacity:0.5">未开始</span>';
-    else if (correct === null) stats = `已答 ${done}/${total}（旧记录无错题数据，重做可生成错题本）`;
-    else if (wrong.length) stats = `已答 ${done}/${total} · 答对 ${correct} · <span class="pr-wrong">错题：Q${wrong.join('、Q')}</span>`;
-    else stats = `已答 ${done}/${total} · 全部答对 🏆`;
+    if (!done) stats = '<span style="opacity:0.5">Not started</span>';
+    else if (correct === null) stats = `Answered ${done}/${total} (legacy record has no mistake data; retake to build a mistake log)`;
+    else if (wrong.length) stats = `Answered ${done}/${total} · ${correct} correct · <span class="pr-wrong">Missed: Q${wrong.join(', Q')}</span>`;
+    else stats = `Answered ${done}/${total} · all correct 🏆`;
 
     list.insertAdjacentHTML('beforeend', `
       <div class="pr-card">
@@ -121,10 +122,10 @@
   });
 
   document.getElementById('pr-summary').innerHTML = `
-    <div class="s-item"><div class="s-val">${chaptersComplete}/${CHAPTERS.length}</div><div class="s-label">章节测验完成</div></div>
-    <div class="s-item"><div class="s-val">${sumDone}/${sumTotal}</div><div class="s-label">累计答题</div></div>
-    <div class="s-item"><div class="s-val">${sumDone ? Math.round(sumCorrect / sumDone * 100) + '%' : '—'}</div><div class="s-label">总体正确率</div></div>
-    <div class="s-item"><div class="s-val">${chaptersStarted}</div><div class="s-label">已开始章节</div></div>`;
+    <div class="s-item"><div class="s-val">${chaptersComplete}/${CHAPTERS.length}</div><div class="s-label">Chapter quizzes completed</div></div>
+    <div class="s-item"><div class="s-val">${sumDone}/${sumTotal}</div><div class="s-label">Total questions answered</div></div>
+    <div class="s-item"><div class="s-val">${sumDone ? Math.round(sumCorrect / sumDone * 100) + '%' : '—'}</div><div class="s-label">Overall accuracy</div></div>
+    <div class="s-item"><div class="s-val">${chaptersStarted}</div><div class="s-label">Chapters started</div></div>`;
 })();
 </script>
 </body>

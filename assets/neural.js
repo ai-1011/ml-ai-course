@@ -1,8 +1,9 @@
 /* ============================================================
-   第 3 章 — 神经网络实验室
-   一个 2-H-1 的 MLP 在浏览器里用真·反向传播训练，
-   实时渲染决策边界的演化 + 损失曲线。
-   亲眼见证：H=1 解不了 XOR，H≥2 就能把空间「折叠」开。
+   Chapter 3 — Neural Network Playground
+   A 2-H-1 MLP trained in the browser with real backpropagation,
+   rendering the evolving decision boundary and the loss curve live.
+   See it for yourself: H=1 can't solve XOR, while H≥2 can "fold"
+   the space apart.
    ============================================================ */
 
 function initNeuralPlayground() {
@@ -24,7 +25,7 @@ function initNeuralPlayground() {
   const C0 = '#b8f04d', C1 = '#c792ea';
   const C0bg = 'rgba(184,240,77,0.16)', C1bg = 'rgba(199,146,234,0.16)';
 
-  // ---------- 数据 ----------
+  // ---------- Data ----------
   let points = [];
   const R = () => Math.random();
   function gauss(cx, cy, s, c, n) {
@@ -45,9 +46,9 @@ function initNeuralPlayground() {
       } },
   };
 
-  // ---------- 模型：2 - H - 1 ----------
+  // ---------- Model: 2 - H - 1 ----------
   let H = 4, act = 'tanh', lr = 0.5, running = false, epoch = 0;
-  let W1, b1, W2, b2;             // W1: H×2, b1: H, W2: H, b2: 标量
+  let W1, b1, W2, b2;             // W1: H×2, b1: H, W2: H, b2: scalar
   let lossHist = [];
 
   const ACT = {
@@ -58,7 +59,7 @@ function initNeuralPlayground() {
   const sig = z => 1 / (1 + Math.exp(-z));
 
   function reset() {
-    // He/Xavier 风格小随机初始化——全 0 会怎样？见正文「对称性灾难」
+    // Small random init, He/Xavier style — what if it were all zeros? See "the symmetry catastrophe" in the text
     W1 = Array.from({ length: H }, () => [(R()-0.5)*2, (R()-0.5)*2]);
     b1 = Array.from({ length: H }, () => 0);
     W2 = Array.from({ length: H }, () => (R()-0.5)*2);
@@ -84,7 +85,7 @@ function initNeuralPlayground() {
     for (const pt of points) {
       const { z1, a1, p } = forward(pt.x, pt.y);
       L += -(pt.c * Math.log(p + 1e-9) + (1 - pt.c) * Math.log(1 - p + 1e-9));
-      const dz2 = p - pt.c;                      // 输出层：误差（交叉熵+sigmoid 的礼物）
+      const dz2 = p - pt.c;                      // output layer: the error (the gift of cross-entropy + sigmoid)
       gb2 += dz2;
       for (let h = 0; h < H; h++) {
         gW2[h] += dz2 * a1[h];                   // ∂L/∂W2 = δ₂ · a1
@@ -104,14 +105,14 @@ function initNeuralPlayground() {
     if (lossHist.length > 500) lossHist.shift();
   }
 
-  // ---------- 渲染 ----------
+  // ---------- Render ----------
   function draw() {
     ctx.clearRect(0, 0, dim.w, dim.h);
     const cell = 7;
     for (let px = 0; px < dim.w; px += cell)
       for (let py = 0; py < dim.h; py += cell) {
         const { p } = forward(px / dim.w, 1 - py / dim.h);
-        // 概率渐变填充：越接近 0.5 越透明——能看到模型的「犹豫地带」
+        // Probability-gradient fill: the closer to 0.5, the more transparent — revealing the model's "zone of hesitation"
         const conf = Math.abs(p - 0.5) * 2;
         ctx.fillStyle = p > 0.5
           ? `rgba(199,146,234,${0.05 + conf * 0.18})`
@@ -125,11 +126,11 @@ function initNeuralPlayground() {
       ctx.fill();
       ctx.strokeStyle = 'rgba(10,11,9,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
     }
-    // 损失曲线
+    // Loss curve
     lctx.clearRect(0, 0, ldim.w, ldim.h);
     lctx.fillStyle = 'rgba(233,235,223,0.4)';
     lctx.font = '12px "IBM Plex Mono", monospace'; lctx.textAlign = 'left';
-    lctx.fillText('交叉熵损失', 10, 16);
+    lctx.fillText('Cross-entropy loss', 10, 16);
     if (lossHist.length > 1) {
       const maxL = Math.max(...lossHist, 1e-9);
       lctx.strokeStyle = '#f0b94d'; lctx.lineWidth = 2;
@@ -141,7 +142,7 @@ function initNeuralPlayground() {
       });
       lctx.stroke();
     }
-    // 读数
+    // Readout
     const acc = points.length
       ? points.filter(pt => (forward(pt.x, pt.y).p > 0.5 ? 1 : 0) === pt.c).length / points.length
       : 0;
@@ -157,10 +158,10 @@ function initNeuralPlayground() {
     requestAnimationFrame(frame);
   }
 
-  // ---------- 控件 ----------
+  // ---------- Controls ----------
   document.getElementById('nn-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ 暂停' : '▶ 开始训练';
+    this.textContent = running ? '⏸ Pause' : '▶ Train';
   });
   document.getElementById('nn-reset').addEventListener('click', reset);
   document.getElementById('nn-h').addEventListener('input', function () {
@@ -180,7 +181,7 @@ function initNeuralPlayground() {
   canvas.addEventListener('click', e => {
     const r = canvas.getBoundingClientRect();
     const cls = e.shiftKey ? 1 : (e.altKey ? 1 : null);
-    // 单击画绿，Shift+单击画紫
+    // Click to add a green point, Shift+click to add a purple one
     points.push({ x: (e.clientX - r.left)/r.width, y: 1 - (e.clientY - r.top)/r.height, c: e.shiftKey ? 1 : 0 });
   });
   window.addEventListener('resize', () => { dim = size(canvas, 0.6); ldim = size(lossCanvas, 0); });

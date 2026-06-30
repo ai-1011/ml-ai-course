@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>潜空间实验室 — ML/AI 完整课程：从零基础到 Agentic AI</title>
+<title>Latent Space Lab — The Complete ML/AI Course: From Zero to Agentic AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -14,170 +14,171 @@
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="progress.html">~/学习进度</a>
-  <a href="index.html">~/课程主页</a>
+  <a href="zh/index.html" class="lang-switch">中文</a>
+  <a href="progress.html">~/progress</a>
+  <a href="index.html">~/home</a>
 </div></nav>
 
 <div class="container">
   <header class="hero">
-    <div class="eyebrow">LATENT SPACE LAB · 训练中 · EPOCH ∞</div>
-    <h1>机器学习与人工智能<br>从<em>第一性原理</em>到 Agentic AI</h1>
-    <p class="subtitle">数学推导 × 从零实现 × 精选视频讲解 × 交互实验 · 持续迭代更新</p>
-    <p class="lead">这门课程带你走完一条完整的路径：从「什么是机器学习」的第一性原理出发，经过经典算法、深度学习、Transformer 架构，一直到最前沿的大语言模型训练技术与 Agentic AI 系统设计。每一章都包含<strong>详细的数学推导</strong>、<strong>从零实现的代码</strong>、<strong>配观看指南的精选视频</strong>，以及<strong>可以动手玩的交互实验与章节测验</strong>。</p>
+    <div class="eyebrow">LATENT SPACE LAB · TRAINING · EPOCH ∞</div>
+    <h1>Machine Learning & Artificial Intelligence<br>From <em>First Principles</em> to Agentic AI</h1>
+    <p class="subtitle">Mathematical derivations × from-scratch implementations × curated video lectures × interactive experiments · continuously updated</p>
+    <p class="lead">This course walks you down one complete path: starting from the first-principles question of "what is machine learning," through classical algorithms, deep learning, and the Transformer architecture, all the way to the most cutting-edge large language model training techniques and Agentic AI system design. Every chapter includes <strong>detailed mathematical derivations</strong>, <strong>from-scratch code implementations</strong>, <strong>curated videos with viewing guides</strong>, and <strong>hands-on interactive experiments and chapter quizzes</strong>.</p>
     <div class="token-stream" id="token-stream" aria-hidden="true"></div>
     <div class="audio-card bbox">
       <span class="a-icon">🎙️</span>
       <div>
-        <div class="a-label">AUDIO // 课程语音导读 · 0:25</div>
+        <div class="a-label">AUDIO // Course Audio Introduction · 0:25</div>
         <audio controls preload="none" src="audio/00-intro.m4a"></audio>
       </div>
     </div>
   </header>
 
-  <h2>如何使用这门课程</h2>
+  <h2>How to Use This Course</h2>
   <ul>
-    <li><strong>📖 文字讲解</strong>：每章是一篇完整的深度教程，所有公式都有逐步推导，按顺序阅读即可。</li>
-    <li><strong>🎬 视频卡片</strong>：嵌在正文相应位置，讲到哪嵌到哪。每个视频附「观看指南」——重点看哪几分钟、带着什么问题看。点击封面播放（建议开字幕）。</li>
-    <li><strong>🧪 交互实验</strong>：可调参数的可视化 Playground——亲手把学习率调大，看梯度下降当场发散。</li>
-    <li><strong>✏️ 章节测验</strong>：每题带详细解析，答题进度自动保存在浏览器。</li>
-    <li><strong>🤔 思考题</strong>：折叠式深度问题，先自己想，再展开看参考答案。</li>
+    <li><strong>📖 Written lessons</strong>: each chapter is a complete, in-depth tutorial; every formula is derived step by step. Just read them in order.</li>
+    <li><strong>🎬 Video cards</strong>: embedded at the relevant points in the text, right where the topic comes up. Each video comes with a "viewing guide" — which minutes to focus on, and what questions to keep in mind. Click the thumbnail to play (captions recommended).</li>
+    <li><strong>🧪 Interactive experiments</strong>: visual playgrounds with adjustable parameters — crank up the learning rate yourself and watch gradient descent diverge on the spot.</li>
+    <li><strong>✏️ Chapter quizzes</strong>: every question comes with a detailed explanation, and your progress is saved automatically in your browser.</li>
+    <li><strong>🤔 Thought questions</strong>: collapsible deep-dive questions — think it through yourself first, then expand to see a reference answer.</li>
   </ul>
 
-  <h2>课程大纲</h2>
+  <h2>Course Outline</h2>
   <div id="search-box">
-    <input type="text" placeholder='搜索章节与小节（按 / 聚焦，如「注意力」「LoRA」「KV cache」）…' aria-label="全站搜索">
+    <input type="text" placeholder='Search chapters and sections (press / to focus, e.g. "attention", "LoRA", "KV cache")…' aria-label="Site-wide search">
     <div class="search-results"></div>
   </div>
   <div class="chapter-grid">
     <a class="chapter-card bbox" href="chapters/00-history.html">
       <div class="ch-num">00</div>
       <div>
-        <div class="ch-title">序章 · AI 七十年：交互式历史时间轴</div>
-        <div class="ch-desc">可无限拖动缩放的历史画布：7 条主线泳道 · 55+ 个里程碑（点击看技术详解）· 两次 AI 寒冬 · 从 1943 麦卡洛克-皮茨神经元到 2026 Agentic AI · AlphaGo 纪录片</div>
+        <div class="ch-title">Prologue · Seventy Years of AI: An Interactive History Timeline</div>
+        <div class="ch-desc">An infinitely pannable, zoomable history canvas: 7 main storyline lanes · 55+ milestones (click for technical deep dives) · two AI winters · from the 1943 McCulloch-Pitts neuron to 2026 Agentic AI · the AlphaGo documentary</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/01-ml-foundations.html">
       <div class="ch-num">01</div>
       <div>
-        <div class="ch-title">机器学习入门与核心概念</div>
-        <div class="ch-desc">机器学习的本质 · 监督/无监督/强化学习 · 损失函数与泛化 · 线性回归完整推导（正规方程+梯度下降）· 偏差-方差分解 · NumPy 从零实现 · 交互式梯度下降实验室</div>
+        <div class="ch-title">Introduction to Machine Learning & Core Concepts</div>
+        <div class="ch-desc">The essence of machine learning · supervised/unsupervised/reinforcement learning · loss functions and generalization · the full derivation of linear regression (normal equations + gradient descent) · the bias-variance decomposition · from-scratch implementation in NumPy · an interactive gradient descent lab</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/02-classical-ml.html">
       <div class="ch-num">02</div>
       <div>
-        <div class="ch-title">经典机器学习算法</div>
-        <div class="ch-desc">逻辑回归与交叉熵完整推导 · Softmax 与温度参数 · 决策树（信息增益/基尼）· 随机森林与梯度提升/XGBoost · SVM 对偶与核技巧 · 决策边界对决实验室（三种算法实时可视化）</div>
+        <div class="ch-title">Classical Machine Learning Algorithms</div>
+        <div class="ch-desc">The full derivation of logistic regression and cross-entropy · softmax and the temperature parameter · decision trees (information gain / Gini) · random forests and gradient boosting / XGBoost · the SVM dual and the kernel trick · a decision-boundary showdown lab (three algorithms visualized in real time)</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/03-deep-learning.html">
       <div class="ch-num">03</div>
       <div>
-        <div class="ch-title">深度学习基础</div>
-        <div class="ch-desc">XOR 伏笔回收 · 万能逼近定理及其误读 · 反向传播四步完整推导（δ 递推）· 激活函数演化（sigmoid→ReLU→SwiGLU）· SGD→Momentum→Adam→AdamW 逐项推导 · He/Xavier 初始化 · Dropout/BatchNorm/LayerNorm/RMSNorm · 浏览器内训练真神经网络的实验室 · NumPy 手写反向传播 vs PyTorch</div>
+        <div class="ch-title">Foundations of Deep Learning</div>
+        <div class="ch-desc">Paying off the XOR setup · the universal approximation theorem and how it's misread · the full four-step derivation of backpropagation (the δ recurrence) · the evolution of activation functions (sigmoid → ReLU → SwiGLU) · SGD → Momentum → Adam → AdamW derived term by term · He/Xavier initialization · Dropout/BatchNorm/LayerNorm/RMSNorm · a lab that trains a real neural network in the browser · hand-written backprop in NumPy vs. PyTorch</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/04-cnn-vision.html">
       <div class="ch-num">04</div>
       <div>
-        <div class="ch-title">CNN 与计算机视觉</div>
-        <div class="ch-desc">归纳偏置：局部连接+权重共享 · 输出尺寸/通道/感受野 · LeNet→ResNet 五次顿悟 · 残差连接=梯度高速公路（∂y/∂x=∂F/∂x+I）· ViT 与苦涩的教训 · 卷积核实验室（亲手编辑 3×3 核看 feature map）</div>
+        <div class="ch-title">CNNs & Computer Vision</div>
+        <div class="ch-desc">Inductive biases: local connectivity + weight sharing · output size / channels / receptive field · the five epiphanies from LeNet to ResNet · residual connections = a gradient highway (∂y/∂x = ∂F/∂x + I) · ViT and the bitter lesson · a convolution-kernel lab (edit a 3×3 kernel by hand and watch the feature map)</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/05-sequence-models.html">
       <div class="ch-num">05</div>
       <div>
-        <div class="ch-title">序列模型：RNN/LSTM 与注意力的诞生</div>
-        <div class="ch-desc">时间维权重共享 · BPTT 与 W_h 自乘的指数命运 · 梯度裁剪 · LSTM 三门推导（细胞状态=时间维残差）· Seq2Seq 固定向量瓶颈 · Bahdanau 注意力三步曲（Q/K/V 雏形）· 教师强制与曝光偏差 · 注意力对齐热图实验室</div>
+        <div class="ch-title">Sequence Models: RNNs/LSTMs and the Birth of Attention</div>
+        <div class="ch-desc">Weight sharing across the time dimension · BPTT and the exponential fate of repeatedly multiplying W_h · gradient clipping · the derivation of the LSTM's three gates (the cell state = a residual across time) · the fixed-vector bottleneck of Seq2Seq · the three-step Bahdanau attention (the prototype of Q/K/V) · teacher forcing and exposure bias · an attention-alignment heatmap lab</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/06-transformer.html">
       <div class="ch-num">06</div>
       <div>
-        <div class="ch-title">Transformer 架构深度解析 ★ 核心章</div>
-        <div class="ch-desc">从 Bahdanau 到 Self-Attention 的三步改造 · √d_k 方差推导 · 因果掩码与训练并行 · 多头子空间分工 · 位置编码（正弦→RoPE 旋转）· FFN/Pre-LN/残差组装 GPT 块 · 12Ld² 参数速算验证 GPT-2 · 自注意力步进计算器 · Karpathy nanoGPT 必跟写</div>
+        <div class="ch-title">The Transformer Architecture in Depth ★ Core Chapter</div>
+        <div class="ch-desc">The three-step transformation from Bahdanau attention to self-attention · the √d_k variance derivation · causal masking and training parallelism · the division of labor across multi-head subspaces · positional encoding (sinusoidal → RoPE rotation) · assembling a GPT block from FFN/Pre-LN/residuals · the 12Ld² parameter shortcut verified against GPT-2 · a step-by-step self-attention calculator · Karpathy's nanoGPT, a must-do follow-along</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/07-llm-pretraining.html">
       <div class="ch-num">07</div>
       <div>
-        <div class="ch-title">大语言模型 I：预训练</div>
-        <div class="ch-desc">下一词预测=压缩 · BPE 与 tokenizer 背的锅 · Kaplan→Chinchilla→过训练（推理最优）· FineWeb 数据管线 · 3D 并行与 ZeRO · Dense vs MoE 细账 · 线性/混合注意力与框架成熟度（15 倍吞吐案例）· 训练超参实务 · Scaling 计算器实验室</div>
+        <div class="ch-title">Large Language Models I: Pretraining</div>
+        <div class="ch-desc">Next-token prediction = compression · BPE and the blame the tokenizer takes · Kaplan → Chinchilla → overtraining (inference-optimal) · the FineWeb data pipeline · 3D parallelism and ZeRO · Dense vs. MoE, the detailed accounting · linear/hybrid attention and framework maturity (a 15× throughput case study) · practical training hyperparameters · a scaling-law calculator lab</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/08-llm-alignment.html">
       <div class="ch-num">08</div>
       <div>
-        <div class="ch-title">大语言模型 II：对齐与微调</div>
-        <div class="ch-desc">Base model=文档模拟器 · SFT 工程（chat template/loss mask/LIMA）· 小模型+SFT 垂直闭环方法论（评测先行/0→9 基线）· LoRA 数学与 QLoRA · RLHF 与 reward hacking · DPO 三步完整推导 · GRPO/RLVR 推理模型引擎 · LoRA 显存计算器 · MLX 实战命令</div>
+        <div class="ch-title">Large Language Models II: Alignment & Fine-Tuning</div>
+        <div class="ch-desc">Base model = document simulator · SFT engineering (chat template / loss mask / LIMA) · a methodology for the small-model + SFT vertical loop (evaluation first / a 0 → 9 baseline) · the math of LoRA and QLoRA · RLHF and reward hacking · the full three-step derivation of DPO · GRPO/RLVR, the engine behind reasoning models · a LoRA memory calculator · hands-on MLX commands</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/09-llm-inference.html">
       <div class="ch-num">09</div>
       <div>
-        <div class="ch-title">LLM 推理与部署</div>
-        <div class="ch-desc">Prefill/Decode 与 roofline 心算 · KV Cache 公式与显存账 · MQA→GQA→MLA · PagedAttention/vLLM · 量化谱系 · 推测解码为何无损 · 采样全家桶 · 成本工程（缓存命中/用量漏斗/模型分层）· KV 计算器 + 产品成本估算器双实验室</div>
+        <div class="ch-title">LLM Inference & Deployment</div>
+        <div class="ch-desc">Prefill/decode and roofline mental math · the KV cache formula and the memory budget · MQA → GQA → MLA · PagedAttention/vLLM · the quantization family tree · why speculative decoding is lossless · the full sampling toolkit · cost engineering (cache hit rates / usage funnels / model tiering) · two labs: a KV calculator + a product cost estimator</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/10-rag.html">
       <div class="ch-num">10</div>
       <div>
-        <div class="ch-title">RAG 与向量检索</div>
-        <div class="ch-desc">参数知识三宗罪 · 对比学习与双塔/cross-encoder 权衡 · HNSW「先飞机后骑车」· 父子块策略 · 混合召回+RRF+重排两级漏斗 · 失败模式清单（lost in the middle…）· 长上下文 vs RAG · Agentic RAG · 语义 vs 关键词检索实验室 · 60 行最小 RAG</div>
+        <div class="ch-title">RAG & Vector Retrieval</div>
+        <div class="ch-desc">The three cardinal sins of parametric knowledge · contrastive learning and the bi-encoder / cross-encoder trade-off · HNSW, "fly first, then bike" · parent-child chunking strategies · hybrid retrieval + RRF + reranking as a two-stage funnel · a failure-mode checklist (lost in the middle…) · long context vs. RAG · Agentic RAG · a semantic vs. keyword retrieval lab · a 60-line minimal RAG</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/11-agentic-ai.html">
       <div class="ch-num">11</div>
       <div>
-        <div class="ch-title">Agentic AI 系统设计 ★ 重点章</div>
-        <div class="ch-desc">Agent=while循环的去魅定义 · 工具调用机制拆解 · 工作流谱系与「三问」 · 上下文工程五手法 · 记忆与 Skills 沉淀 · <strong>Memory 独立系统设计深潜（精准写入/精准读取）</strong> · MCP 协议 · 多智能体编排 · 小模型任务设计学 · Coding Agent 真实架构解剖 · pass^k 与护栏 · 2026 前沿研究六方向 · 三轨迹模拟器 · 80 行裸写 Agent</div>
+        <div class="ch-title">Agentic AI System Design ★ Key Chapter</div>
+        <div class="ch-desc">Agent = the demystified definition as a while loop · breaking down the tool-calling mechanism · the spectrum of workflows and the "three questions" · five techniques of context engineering · memory and the accretion of Skills · <strong>a deep dive into Memory as a standalone system design (precise writes / precise reads)</strong> · the MCP protocol · multi-agent orchestration · the design discipline of small-model tasks · an anatomy of a real coding-agent architecture · pass^k and guardrails · six frontier research directions for 2026 · a three-trajectory simulator · an 80-line bare-bones agent</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/12-frontier.html">
       <div class="ch-num">12</div>
       <div>
-        <div class="ch-title">多模态与前沿</div>
-        <div class="ch-desc">扩散模型数学（前向封闭式/ε-预测=回归/CFG）· 潜空间=课程名回收 · DiT · 多模态 LLM（一切终归 token）· 世界模型之争 · 评估四道滤网 · SAE 可解释性 · 三条未尽曲线 · 50 步去噪实验室（16×16 像素猫）</div>
+        <div class="ch-title">Multimodality & the Frontier</div>
+        <div class="ch-desc">The math of diffusion models (closed-form forward process / ε-prediction = regression / CFG) · latent space = paying off the course's name · DiT · multimodal LLMs (everything ends up as tokens) · the world-model debate · four filters for evaluation · SAE interpretability · three unfinished curves · a 50-step denoising lab (a 16×16-pixel cat)</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/13-finetune-in-practice.html">
       <div class="ch-num">13</div>
       <div>
-        <div class="ch-title">实战收官 · 垂直场景的小模型后训练 ★ 毕业项目</div>
-        <div class="ch-desc">端到端八步：Schema 设计（可验证性是设计出来的）· eval.py 与 0/12 基线 · 反向构造数据管线 · 架构对照实验（15 倍吞吐陷阱）· MLX 两段式训练（600 步验证→过夜全量）· 失败归因与数据迭代 · 量化部署与成本核算 · Agent 化集成与 RLVR 路标 · 校验器实验室</div>
+        <div class="ch-title">Putting It All Together · Post-Training a Small Model for a Vertical Use Case ★ Capstone Project</div>
+        <div class="ch-desc">Eight end-to-end steps: schema design (verifiability is something you design in) · eval.py and a 0/12 baseline · a reverse-engineered data pipeline · an architecture comparison experiment (the 15× throughput trap) · two-stage MLX training (600-step validation → an overnight full run) · failure attribution and data iteration · quantized deployment and cost accounting · agentic integration and the road to RLVR · a verifier lab</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
     <a class="chapter-card bbox" href="chapters/appendix-resources.html">
       <div class="ch-num">A</div>
       <div>
-        <div class="ch-title">附录 · 值得追踪的信息源</div>
-        <div class="ch-desc">精选博客（Karpathy、Lilian Weng、苏剑林…）· 课程与书（CS231n、d2l.ai…）· 视频频道 · 论文与排行榜 · Newsletter 与播客 · 实验室官方博客 · 附追踪策略建议</div>
+        <div class="ch-title">Appendix · Information Sources Worth Following</div>
+        <div class="ch-desc">Curated blogs (Karpathy, Lilian Weng, Jianlin Su…) · courses and books (CS231n, d2l.ai…) · video channels · papers and leaderboards · newsletters and podcasts · official lab blogs · plus suggested strategies for keeping up</div>
       </div>
       <span class="ch-badge ready">ready</span>
     </a>
   </div>
 
-  <div class="insight"><strong>课程主线完结（序章 + 13 章 + 附录全部上线）</strong>：26 个精选视频全部离线备份、14 个交互实验室、13 段语音导读、120+ 道带解析的测验题。建议学习顺序即章节顺序；附录信息源清单帮你在课程之后保持前沿。课程仍会不定期增补内容（时间轴新节点、附录新源）。</div>
+  <div class="insight"><strong>The main course is complete (the Prologue + 13 chapters + the Appendix are all live)</strong>: 26 curated videos all backed up offline, 14 interactive labs, 13 audio introductions, and 120+ quiz questions with explanations. The recommended study order is simply the chapter order; the appendix's list of sources will help you stay on the frontier after the course. New material will still be added from time to time (new nodes on the timeline, new sources in the appendix).</div>
 
-  <h2>前置要求</h2>
+  <h2>Prerequisites</h2>
   <ul>
-    <li><strong>数学</strong>：高中数学即可起步。用到微积分（导数、链式法则）和线性代数（矩阵乘法）时，课程内会现场补充直觉解释。</li>
-    <li><strong>编程</strong>：能读懂基础 Python。所有代码都有逐行注释。</li>
-    <li><strong>工具</strong>：建议安装 Python 3.10+，<code>pip install numpy scikit-learn matplotlib torch</code>。</li>
+    <li><strong>Math</strong>: high-school math is enough to get started. When we use calculus (derivatives, the chain rule) and linear algebra (matrix multiplication), the course supplies the intuition on the spot.</li>
+    <li><strong>Programming</strong>: you can read basic Python. All code is commented line by line.</li>
+    <li><strong>Tools</strong>: we recommend installing Python 3.10+ and running <code>pip install numpy scikit-learn matplotlib torch</code>.</li>
   </ul>
 </div>
 

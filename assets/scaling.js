@@ -1,20 +1,21 @@
 /* ============================================================
-   第 7 章 — Scaling 计算器
-   C ≈ 6ND 经验公式 + Chinchilla 20:1 最优配比 + GPU 集群估算。
-   内置真实模型预设，拖滑块感受「训练一个大模型要烧多少算力」。
+   Chapter 7 — Scaling Calculator
+   The C ≈ 6ND rule of thumb + Chinchilla's optimal 20:1 ratio + a
+   GPU-cluster estimate. Ships with real-model presets — drag the
+   sliders to feel how much compute it takes to train a large model.
    ============================================================ */
 
 function initScalingLab() {
   const root = document.getElementById('scaling-lab');
   if (!root) return;
 
-  // 真实模型预设（参数量、训练 token 数）
+  // Real-model presets (parameter count, training tokens)
   const PRESETS = [
     { name: 'GPT-2 (2019)',        N: 1.5e9,   D: 21e9 },
     { name: 'GPT-3 (2020)',        N: 175e9,   D: 300e9 },
     { name: 'Chinchilla (2022)',   N: 70e9,    D: 1.4e12 },
     { name: 'LLaMA-3 8B (2024)',   N: 8e9,     D: 15e12 },
-    { name: 'DeepSeek-V3 (2024)',  N: 37e9,    D: 14.8e12, note: 'MoE：总 671B，每 token 激活 37B（按激活算 C）' },
+    { name: 'DeepSeek-V3 (2024)',  N: 37e9,    D: 14.8e12, note: 'MoE: 671B total, 37B activated per token (C computed on the activated params)' },
   ];
 
   let N = 8e9, D = 15e12, gpus = 8192, mfu = 0.4;
@@ -25,14 +26,14 @@ function initScalingLab() {
       ${PRESETS.map((p, i) => `<button class="secondary" data-sc-preset="${i}">${p.name}</button>`).join('')}
     </div>
     <div class="pg-controls">
-      <label>参数量 N <input type="range" id="sc-n" min="8" max="12.3" step="0.05" value="${Math.log10(8e9)}" style="width:180px"> <b id="sc-n-val"></b></label>
-      <label>训练数据 D <input type="range" id="sc-d" min="9.5" max="13.6" step="0.05" value="${Math.log10(15e12)}" style="width:180px"> <b id="sc-d-val"></b></label>
-      <label>H100 数量 <input type="range" id="sc-g" min="3" max="17" step="1" value="13"> <b id="sc-g-val"></b></label>
+      <label>Params N <input type="range" id="sc-n" min="8" max="12.3" step="0.05" value="${Math.log10(8e9)}" style="width:180px"> <b id="sc-n-val"></b></label>
+      <label>Training data D <input type="range" id="sc-d" min="9.5" max="13.6" step="0.05" value="${Math.log10(15e12)}" style="width:180px"> <b id="sc-d-val"></b></label>
+      <label>H100 count <input type="range" id="sc-g" min="3" max="17" step="1" value="13"> <b id="sc-g-val"></b></label>
     </div>
     <div class="pg-readout" style="flex-direction:column;align-items:flex-start;gap:8px">
-      <span>训练算力 C ≈ 6ND = <b id="sc-c"></b> FLOPs</span>
-      <span>Chinchilla 最优数据量 D* = 20N = <b id="sc-dstar"></b> · 当前 D/N = <b id="sc-ratio"></b> → <span id="sc-verdict"></span></span>
-      <span>用 <b id="sc-gpus"></b> 张 H100（MFU 40%）：训练约 <b id="sc-days"></b></span>
+      <span>Training compute C ≈ 6ND = <b id="sc-c"></b> FLOPs</span>
+      <span>Chinchilla-optimal data D* = 20N = <b id="sc-dstar"></b> · current D/N = <b id="sc-ratio"></b> → <span id="sc-verdict"></span></span>
+      <span>On <b id="sc-gpus"></b> H100s (MFU 40%): about <b id="sc-days"></b> to train</span>
       <span id="sc-note" style="color:var(--amber)"></span>
     </div>`;
 
@@ -61,11 +62,11 @@ function initScalingLab() {
     document.getElementById('sc-dstar').textContent = fmt(dstar) + ' tokens';
     document.getElementById('sc-ratio').textContent = ratio.toFixed(0) + ':1';
     document.getElementById('sc-gpus').textContent = gpus.toLocaleString();
-    document.getElementById('sc-days').textContent = days >= 365 ? (days / 365).toFixed(1) + ' 年' : days >= 1 ? days.toFixed(1) + ' 天' : (days * 24).toFixed(1) + ' 小时';
+    document.getElementById('sc-days').textContent = days >= 365 ? (days / 365).toFixed(1) + ' yr' : days >= 1 ? days.toFixed(1) + ' days' : (days * 24).toFixed(1) + ' hr';
     const verdictEl = document.getElementById('sc-verdict');
-    if (ratio < 10) { verdictEl.textContent = '欠训练（浪费参数，loss 还能降很多）'; verdictEl.style.color = 'var(--red)'; }
-    else if (ratio < 60) { verdictEl.textContent = '≈ Chinchilla 训练最优（给定算力下 loss 最低）'; verdictEl.style.color = 'var(--signal)'; }
-    else { verdictEl.textContent = '过训练 → 推理最优（多花训练算力换小模型，部署省钱）'; verdictEl.style.color = 'var(--cyan)'; }
+    if (ratio < 10) { verdictEl.textContent = 'Undertrained (wasted params; loss could still drop a lot)'; verdictEl.style.color = 'var(--red)'; }
+    else if (ratio < 60) { verdictEl.textContent = '≈ Chinchilla training-optimal (lowest loss for the given compute)'; verdictEl.style.color = 'var(--signal)'; }
+    else { verdictEl.textContent = 'Overtrained → inference-optimal (spend more training compute for a smaller model, cheaper to deploy)'; verdictEl.style.color = 'var(--cyan)'; }
     document.getElementById('sc-note').textContent = note || '';
   }
 

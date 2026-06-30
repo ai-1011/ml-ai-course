@@ -1,63 +1,65 @@
 /* ============================================================
-   第 10 章 — 语义检索实验室
-   18 条玩具文档摆在 2D「语义地图」上（坐标=手工设计的嵌入投影），
-   选一个查询 → 对比两种检索：
-   关键词（词重叠计数，BM25 的极简替身） vs 语义（嵌入空间最近邻）。
-   亲眼看「钱能退吗」在关键词模式下颗粒无收、语义模式下精准命中。
+   Chapter 10 — Semantic Retrieval Lab
+   18 toy documents laid out on a 2D "semantic map" (coordinates =
+   a hand-designed embedding projection). Pick a query, then compare
+   two kinds of retrieval: keyword (word-overlap count, a bare-bones
+   stand-in for BM25) vs. semantic (nearest neighbor in embedding space).
+   See for yourself how "Can I get my money back?" comes up empty in
+   keyword mode yet lands a precise hit in semantic mode.
    ============================================================ */
 
 function initRetrievalLab() {
   const root = document.getElementById('rag-lab');
   if (!root) return;
 
-  // 文档：text、分词（极简）、2D 语义坐标（手工聚类：退款/配送/会员/产品/无关）
+  // Docs: text, tokens (bare-bones), 2D semantic coords (hand-clustered: refunds / delivery / membership / product / off-topic)
   const DOCS = [
-    { t: '退款政策：未发货订单可全额退款，已发货需先拒收', w: ['退款','政策','发货','订单','全额','拒收'], x: 0.15, y: 0.20 },
-    { t: '申请退款后 3-5 个工作日原路退回支付账户', w: ['申请','退款','工作日','原路','退回','支付','账户'], x: 0.20, y: 0.28 },
-    { t: '七天无理由退货需保持商品吊牌完整', w: ['七天','无理由','退货','商品','吊牌','完整'], x: 0.12, y: 0.33 },
-    { t: '部分定制商品不支持退换，下单前请确认', w: ['定制','商品','不','支持','退换','下单','确认'], x: 0.24, y: 0.16 },
-    { t: '标准配送 3 天送达，偏远地区加收运费', w: ['标准','配送','天','送达','偏远','地区','运费'], x: 0.70, y: 0.18 },
-    { t: '顺丰次日达服务覆盖全国 300 个城市', w: ['顺丰','次日达','服务','覆盖','全国','城市'], x: 0.78, y: 0.25 },
-    { t: '订单发货后可在「我的订单」查看物流轨迹', w: ['订单','发货','我的','查看','物流','轨迹'], x: 0.65, y: 0.30 },
-    { t: '会员等级按年消费金额评定，分四档', w: ['会员','等级','年','消费','金额','评定','四档'], x: 0.30, y: 0.75 },
-    { t: '黑金会员享免运费与专属客服通道', w: ['黑金','会员','免','运费','专属','客服','通道'], x: 0.38, y: 0.82 },
-    { t: '积分可在结算时抵扣现金，100 积分抵 1 元', w: ['积分','结算','抵扣','现金','元'], x: 0.25, y: 0.85 },
-    { t: '生日当月会员可领取双倍积分券', w: ['生日','当月','会员','领取','双倍','积分','券'], x: 0.33, y: 0.90 },
-    { t: '像素画编辑器支持 8x8 到 64x64 画布', w: ['像素画','编辑器','支持','画布'], x: 0.80, y: 0.72 },
-    { t: '调色板最多包含 16 种颜色，支持十六进制导入', w: ['调色板','包含','颜色','支持','十六进制','导入'], x: 0.87, y: 0.78 },
-    { t: '作品可一键导出为 PNG 或 JSON 格式', w: ['作品','一键','导出','格式'], x: 0.83, y: 0.86 },
-    { t: 'remix 他人作品会自动标注原作者署名', w: ['remix','他人','作品','自动','标注','原作者','署名'], x: 0.75, y: 0.92 },
-    { t: '今日菜谱：番茄炒蛋的家常做法', w: ['今日','菜谱','番茄','炒蛋','家常','做法'], x: 0.50, y: 0.50 },
-    { t: '本周天气多云转晴，适合户外运动', w: ['本周','天气','多云','晴','适合','户外','运动'], x: 0.55, y: 0.45 },
-    { t: '公司年会定于一月十五日举行', w: ['公司','年会','一月','举行'], x: 0.45, y: 0.55 },
+    { t: 'Refund policy: unshipped orders are fully refundable; shipped orders must be refused on delivery', w: ['refund','policy','unshipped','orders','fully','refundable','shipped','refused'], x: 0.15, y: 0.20 },
+    { t: 'After a refund request, money is returned to the original payment account in 3-5 business days', w: ['refund','request','money','returned','original','payment','account','business','days'], x: 0.20, y: 0.28 },
+    { t: 'Seven-day no-questions-asked returns require the product tags to stay intact', w: ['seven','day','returns','require','product','tags','intact'], x: 0.12, y: 0.33 },
+    { t: 'Some custom-made products cannot be returned or exchanged; please confirm before ordering', w: ['custom','products','cannot','returned','exchanged','confirm','ordering'], x: 0.24, y: 0.16 },
+    { t: 'Standard shipping arrives in 3 days; remote regions incur an extra freight charge', w: ['standard','shipping','arrives','days','remote','regions','freight','charge'], x: 0.70, y: 0.18 },
+    { t: 'SF Express next-day delivery covers 300 cities nationwide', w: ['express','next','delivery','covers','cities','nationwide'], x: 0.78, y: 0.25 },
+    { t: 'Once an order ships, track the parcel under "My Orders"', w: ['order','ships','track','parcel','my','orders'], x: 0.65, y: 0.30 },
+    { t: 'Membership tiers are assigned by annual spending, in four levels', w: ['membership','tiers','assigned','annual','spending','four','levels'], x: 0.30, y: 0.75 },
+    { t: 'Black Gold members enjoy free freight and a dedicated support line', w: ['black','gold','members','enjoy','free','freight','dedicated','support','line'], x: 0.38, y: 0.82 },
+    { t: 'Points offset cash at checkout: 100 points for 1 yuan', w: ['points','offset','cash','checkout','yuan'], x: 0.25, y: 0.85 },
+    { t: 'Members can claim a double-points voucher during their birthday month', w: ['members','claim','double','points','voucher','birthday','month'], x: 0.33, y: 0.90 },
+    { t: 'The pixel-art editor supports canvases from 8x8 up to 64x64', w: ['pixel','editor','supports','canvases'], x: 0.80, y: 0.72 },
+    { t: 'The palette holds up to 16 colors and supports hexadecimal import', w: ['palette','holds','colors','supports','hexadecimal','import'], x: 0.87, y: 0.78 },
+    { t: 'A piece can be exported to PNG or JSON format in one click', w: ['piece','exported','png','json','format','click'], x: 0.83, y: 0.86 },
+    { t: 'Remixing someone else\'s piece automatically credits the original author', w: ['remix','someone','piece','automatically','credits','original','author'], x: 0.75, y: 0.92 },
+    { t: "Today's recipe: a home-style scrambled egg with tomato", w: ['today','recipe','home','scrambled','egg','tomato'], x: 0.50, y: 0.50 },
+    { t: 'This week the weather turns from cloudy to clear, good for outdoor sports', w: ['week','weather','cloudy','clear','good','outdoor','sports'], x: 0.55, y: 0.45 },
+    { t: 'The company year-end party is set for January 15th', w: ['company','party','january','set'], x: 0.45, y: 0.55 },
   ];
 
-  // 查询：text、分词、语义坐标（落在对应簇附近但措辞不同）
+  // Queries: text, tokens, semantic coords (near the matching cluster but worded differently)
   const QUERIES = [
-    { t: '钱能退吗？', w: ['钱','能','退','吗'], x: 0.18, y: 0.25,
-      note: '语义模式精准命中退款簇；关键词模式因为没有共同词（「退款」≠「退」整词匹配），几乎颗粒无收——这就是语义检索存在的理由。' },
-    { t: '多久能收到货？', w: ['多久','能','收到','货'], x: 0.71, y: 0.23,
-      note: '「收到货」与「送达/配送」零词重叠但语义近邻。注意菜谱/天气这些干扰项在两种模式下都排不上来。' },
-    { t: 'VIP 有什么特权？', w: ['VIP','有','什么','特权'], x: 0.34, y: 0.80,
-      note: '「VIP」「特权」在语料里从未出现——关键词检索彻底失败；嵌入空间里它就落在会员簇中央。' },
-    { t: '怎么导出我的像素作品？', w: ['怎么','导出','我的','像素','作品'], x: 0.82, y: 0.82,
-      note: '两种模式都能命中（有「导出」「作品」共同词）——关键词检索并非无用，混合检索（两路召回+融合）才是生产标准。' },
+    { t: 'Can I get my money back?', w: ['can','get','my','money','back'], x: 0.18, y: 0.25,
+      note: 'Semantic mode lands a precise hit on the refund cluster; keyword mode comes up almost empty because the query shares almost no whole word with the refund documents — and that is exactly why semantic retrieval exists.' },
+    { t: 'How soon will my package arrive?', w: ['how','soon','will','my','package','arrive'], x: 0.71, y: 0.23,
+      note: '"arrive" has near-zero word overlap with "delivers / shipping" yet is a semantic neighbor. Note how the recipe/weather distractors rank nowhere under either mode.' },
+    { t: 'What perks do VIPs get?', w: ['what','perks','do','vips','get'], x: 0.34, y: 0.80,
+      note: '"VIP" and "perks" never appear in the corpus — keyword retrieval fails completely; in embedding space the query lands right in the middle of the membership cluster.' },
+    { t: 'How do I export my pixel artwork?', w: ['how','do','export','my','pixel','artwork'], x: 0.82, y: 0.82,
+      note: 'Both modes hit (they share the word "pixel") — keyword retrieval is not useless; hybrid retrieval (dual recall + fusion) is the production standard.' },
   ];
 
   let qi = 0, mode = 'semantic', k = 5;
 
   root.innerHTML = `
     <div class="pg-controls">
-      <label>查询 <select id="rg-q">${QUERIES.map((q, i) => `<option value="${i}">${q.t}</option>`).join('')}</select></label>
-      <label>检索方式 <select id="rg-mode">
-        <option value="semantic">语义（嵌入最近邻）</option>
-        <option value="keyword">关键词（词重叠）</option>
+      <label>Query <select id="rg-q">${QUERIES.map((q, i) => `<option value="${i}">${q.t}</option>`).join('')}</select></label>
+      <label>Retrieval <select id="rg-mode">
+        <option value="semantic">Semantic (embedding nearest neighbor)</option>
+        <option value="keyword">Keyword (word overlap)</option>
       </select></label>
       <label>Top-k <input type="range" id="rg-k" min="1" max="8" value="5"> <b id="rg-k-val">5</b></label>
     </div>
     <canvas id="rg-canvas" style="cursor:default"></canvas>
     <div class="pg-readout" style="flex-direction:column;align-items:flex-start;gap:6px">
-      <span style="color:var(--paper-dim)">检索结果（按分数排序）：</span>
+      <span style="color:var(--paper-dim)">Results (sorted by score):</span>
       <div id="rg-results" style="line-height:2;width:100%"></div>
       <span id="rg-note" style="color:var(--amber)"></span>
     </div>`;
@@ -79,10 +81,10 @@ function initRetrievalLab() {
       let s;
       if (mode === 'semantic') {
         const dist = Math.hypot(d.x - q.x, d.y - q.y);
-        s = 1 / (1 + 3 * dist);                       // 距离→相似度
+        s = 1 / (1 + 3 * dist);                       // distance -> similarity
       } else {
         const overlap = d.w.filter(w => q.w.includes(w)).length;
-        s = overlap / Math.sqrt(d.w.length);          // 朴素 TF 归一化
+        s = overlap / Math.sqrt(d.w.length);          // naive TF normalization
       }
       return { i, s };
     }).sort((a, b) => b.s - a.s);
@@ -95,7 +97,7 @@ function initRetrievalLab() {
     const topSet = new Map(topk.map((r, rank) => [r.i, rank]));
 
     ctx.clearRect(0, 0, dim.w, dim.h);
-    // 连线：query → top-k
+    // Lines: query -> top-k
     for (const r of topk) {
       const d = DOCS[r.i];
       ctx.strokeStyle = 'rgba(184,240,77,0.35)';
@@ -105,7 +107,7 @@ function initRetrievalLab() {
       ctx.lineTo(d.x * dim.w, d.y * dim.h);
       ctx.stroke();
     }
-    // 文档点
+    // Document points
     DOCS.forEach((d, i) => {
       const hit = topSet.has(i);
       ctx.beginPath();
@@ -121,7 +123,7 @@ function initRetrievalLab() {
         ctx.fillText(String(topSet.get(i) + 1), d.x * dim.w, d.y * dim.h);
       }
     });
-    // 查询点
+    // Query point
     ctx.beginPath();
     ctx.arc(q.x * dim.w, q.y * dim.h, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#6fd7c8';
@@ -132,10 +134,10 @@ function initRetrievalLab() {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('Q', q.x * dim.w, q.y * dim.h);
 
-    // 结果列表
+    // Result list
     const resEl = document.getElementById('rg-results');
     if (!topk.length) {
-      resEl.innerHTML = '<span style="color:var(--red)">（零结果——所有文档分数为 0）</span>';
+      resEl.innerHTML = '<span style="color:var(--red)">(zero results — every document scored 0)</span>';
     } else {
       resEl.innerHTML = topk.map((r, rank) =>
         `<span style="color:var(--signal);font-family:var(--font-mono)">#${rank + 1}</span> ` +

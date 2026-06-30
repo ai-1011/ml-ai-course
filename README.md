@@ -1,63 +1,65 @@
-# 潜空间实验室 · Latent Space Lab
+# Latent Space Lab · 潜空间实验室
 
-> 一门内容详尽的中文 ML/AI 课程 —— 从第一性原理到 Agentic AI。数学推导 + 可运行代码 + 精选视频讲解 + 交互式实验。
+> A comprehensive ML/AI course — from first principles to Agentic AI. Math derivations + runnable code + curated video lectures + interactive labs.
 
-**在线阅读 👉 https://ai-1011.github.io/ml-ai-course/**
+**Read online 👉 https://ai-1011.github.io/ml-ai-course/**
 
-手机、平板、电脑浏览器直接打开即可，无需安装。
+Open it in any phone, tablet, or desktop browser — nothing to install.
+
+🌐 **Languages:** English is the default. Use the **`中文` / `EN`** switch in the top bar of any page to toggle, or go straight to the Chinese edition at [`/zh/`](https://ai-1011.github.io/ml-ai-course/zh/).
 
 ---
 
-## 这门课讲什么
+## What this course covers
 
-从「什么是机器学习」的第一性原理出发，一路走到 2026 年最前沿的大语言模型训练与 Agentic AI 系统设计。每一章都包含**详细的数学推导**、**从零实现的代码**、**配观看指南的精选视频**，以及**可以动手玩的交互实验与章节测验**。
+Starting from the first-principles question "what is machine learning?", it walks all the way to the frontier of 2026: large language model training and Agentic AI system design. Every chapter includes **detailed math derivations**, **from-scratch code**, **curated videos with viewing guides**, and **hands-on interactive labs with chapter quizzes**.
 
-| # | 章节 | 核心交互实验 |
-|---|------|------|
-| 00 | 序章 · AI 七十年 | 可拖拽缩放的无限画布时间轴（57 个里程碑） |
-| 01 | 机器学习入门与核心概念 | 线性回归梯度下降实验室 |
-| 02 | 经典机器学习算法 | 决策边界对决（逻辑回归/kNN/决策树） |
-| 03 | 深度学习基础 | 浏览器内训练真神经网络 |
-| 04 | CNN 与计算机视觉 | 卷积核实验室 |
-| 05 | 序列模型与注意力的诞生 | 注意力对齐热图 |
-| 06 | Transformer 架构深度解析 | 自注意力步进计算器 |
-| 07 | 大语言模型 I：预训练 | Scaling 计算器 |
-| 08 | 大语言模型 II：对齐与微调 | LoRA 显存计算器 |
-| 09 | LLM 推理与部署 | KV Cache + 推理成本双计算器 |
-| 10 | RAG 与向量检索 | 语义 vs 关键词检索实验室 |
-| 11 | Agentic AI 系统设计 | Agent 循环步进模拟器 |
-| 12 | 多模态与前沿 | 扩散模型去噪实验室 |
-| 13 | 实战：小模型后训练 | 像素画 JSON 校验器 |
-| 附录 | 值得追踪的信息源 | — |
+| # | Chapter | Core interactive lab |
+|---|---------|----------------------|
+| 00 | Prologue · 70 Years of AI | Draggable/zoomable infinite-canvas timeline (57 milestones) |
+| 01 | Intro to ML & Core Concepts | Linear-regression gradient-descent lab |
+| 02 | Classical ML Algorithms | Decision-boundary showdown (logistic regression / kNN / decision tree) |
+| 03 | Deep Learning Foundations | Train a real neural net in the browser |
+| 04 | CNNs & Computer Vision | Convolution-kernel lab |
+| 05 | Sequence Models & the Birth of Attention | Attention alignment heatmap |
+| 06 | The Transformer Architecture | Self-attention step calculator |
+| 07 | Large Language Models I: Pretraining | Scaling calculator |
+| 08 | Large Language Models II: Alignment & Fine-tuning | LoRA VRAM calculator |
+| 09 | LLM Inference & Deployment | KV-cache + inference-cost calculators |
+| 10 | RAG & Vector Retrieval | Semantic vs. keyword retrieval lab |
+| 11 | Agentic AI System Design | Agent-loop step simulator |
+| 12 | Multimodal & Frontier | Diffusion-model denoising lab |
+| 13 | In Practice: Post-training a Small Model | Pixel-art JSON validator |
+| Appendix | Sources Worth Tracking | — |
 
-另有：全站搜索、学习进度与错题本、每章语音导读。
+Plus: site-wide search, a learning-progress & mistake tracker, and a spoken audio guide per chapter.
 
-## 怎么用
+## How to use it
 
-- **📖 文字讲解**：每章是一篇完整深度教程，所有公式逐步推导，按顺序阅读即可。
-- **🎬 视频卡片**：嵌在正文相应位置，配中文观看指南与时间戳重点（来自 3Blue1Brown、Karpathy、StatQuest、Welch Labs、Anthropic 等）。
-- **🧪 交互实验**：可调参数的可视化 Playground，亲手观察算法行为。
-- **✏️ 章节测验**：每题带详细解析，进度自动保存在浏览器本地。
+- **📖 Written lessons**: each chapter is a complete, in-depth tutorial with every formula derived step by step — just read in order.
+- **🎬 Video cards**: embedded inline where relevant, each with a viewing guide and timestamped highlights (from 3Blue1Brown, Karpathy, StatQuest, Welch Labs, Anthropic, etc.).
+- **🧪 Interactive labs**: tweakable visual playgrounds — turn up the learning rate yourself and watch gradient descent diverge.
+- **✏️ Chapter quizzes**: every question has a detailed explanation; progress is saved locally in your browser.
 
-## 关于视频
+## About the videos
 
-课程视频均为**精选的外部 YouTube 视频**（非本项目原创），在线版本通过 YouTube 嵌入播放，需联网。正文为每个视频配有中文观看指南与重点时间戳。
+The course videos are **curated external YouTube videos** (not original to this project), embedded for online viewing (requires internet). Each video has an English viewing guide and key timestamps in the surrounding text.
 
-## 本地运行（含离线视频备份）
+## Running locally (with offline video backup)
 
 ```bash
 git clone https://github.com/ai-1011/ml-ai-course.git
 cd ml-ai-course
 python3 -m http.server 8765
-# 浏览器打开 http://localhost:8765
+# open http://localhost:8765
 ```
 
-> 仓库不含视频文件（体积过大）。本地运行时视频会自动走 YouTube 在线播放；如需离线视频备份，可用 `yt-dlp` 按页面中的视频 ID 自行下载到 `videos/` 目录（文件名为 `<YouTube_ID>.mp4`），页面会自动优先播放本地文件。
+> The repo does not include video files (too large). When running locally, videos fall back to YouTube streaming automatically. For an offline backup, use `yt-dlp` to download the videos by the IDs in each page into the `videos/` directory (filename `<YouTube_ID>.mp4`); the pages will prefer the local files automatically.
 
-## 技术栈
+## Tech stack
 
-纯静态站点：手写 HTML / CSS / 原生 JavaScript，零构建、零依赖。数学公式用 MathJax，所有交互实验用原生 Canvas + JS 实现。设计主题「潜空间实验室」—— arXiv 论文衬线排版 × 终端磷光 × CV 标注框美学。
+A pure static site: hand-written HTML / CSS / vanilla JavaScript, zero build, zero dependencies. Math is rendered with MathJax; every interactive lab is implemented with native Canvas + JS. Design theme "Latent Space Lab" — arXiv serif typography × terminal phosphor × CV bounding-box aesthetics. The English site lives at the repo root; a complete Chinese edition lives under [`/zh/`](zh/), kept in sync page-for-page.
 
-## 许可
+## License
 
-课程文字、代码与交互实验为原创内容。嵌入的 YouTube 视频版权归各自作者所有，本项目仅作教学引用。
+The course text, code, and interactive labs are original content. Embedded YouTube videos are the property of their respective authors and are referenced here for educational purposes only.

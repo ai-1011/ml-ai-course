@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>附录 · 值得追踪的信息源 — 潜空间实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div id="read-progress"></div>
+<nav class="topbar"><div class="topbar-inner">
+  <span class="brand">latent-space-lab</span>
+  <span class="spacer"></span>
+  <a href="../../chapters/appendix-resources.html" class="lang-switch">EN</a>
+  <a href="../progress.html">~/学习进度</a>
+  <a href="../index.html">~/课程主页</a>
+</div></nav>
+
+<div class="container">
+  <p class="subtitle" style="margin-top:48px">appendix A / sources · 持续更新</p>
+  <h1>值得追踪的<em>信息源</em></h1>
+
+  <p class="lead">这个领域每周都在变，但「值得长期追踪的源头」其实很稳定。下面是经过筛选的清单——每一项都写了<strong>为什么值得追踪、适合什么阶段</strong>，而不是一锅烩的链接堆。标 ★ 的是「如果只追三五个就追这几个」。</p>
+
+  <h2>个人博客：高信噪比的深度内容</h2>
+  <ul>
+    <li>★ <a href="https://karpathy.ai/" target="_blank">Andrej Karpathy</a> + <a href="https://karpathy.github.io/" target="_blank">旧博客</a> —— 前 OpenAI/特斯拉。「从零实现」教学法的代表人物，文章和视频都极重视第一性原理。他的 <a href="https://github.com/karpathy/nanoGPT" target="_blank">nanoGPT</a>、<a href="https://github.com/karpathy/llm.c" target="_blank">llm.c</a> 仓库本身就是教材（第 6 章会用到）。</li>
+    <li>★ <a href="https://lilianweng.github.io/" target="_blank">Lil'Log（Lilian Weng）</a> —— OpenAI 前安全研究 VP。每篇都是某个方向（Agent、扩散模型、RLHF、对抗攻击）的体系化综述，引用严谨，是「想系统搞懂某个子领域」时的最佳起点。本课程第 11 章大量参考她的 Agent 综述。</li>
+    <li>★ <a href="https://spaces.ac.cn/" target="_blank">科学空间（苏剑林）</a> —— 中文世界最硬核的 ML 博客，没有之一。RoPE 位置编码的提出者。推导极其细致，第 6、7 章的数学细节可与他的系列文章互相印证。</li>
+    <li><a href="https://colah.github.io/" target="_blank">Chris Olah</a> —— Anthropic 联创、可解释性研究开创者。《Understanding LSTM Networks》是史上被引最多的博客文章之一；他参与的 <a href="https://distill.pub/" target="_blank">Distill.pub</a>（已停更但存档极有价值）定义了「交互式论文」的标杆——本课程的交互理念部分来自这里。</li>
+    <li><a href="https://www.ruder.io/" target="_blank">Sebastian Ruder</a> —— NLP 研究脉络梳理，优化器综述是经典。</li>
+    <li><a href="https://magazine.sebastianraschka.com/" target="_blank">Sebastian Raschka</a> —— 《Build a Large Language Model (From Scratch)》作者，Newsletter 每期把最新论文讲得清楚透彻，跟进 LLM 研究进展的首选之一。</li>
+    <li><a href="https://eugeneyan.com/" target="_blank">Eugene Yan</a> —— Amazon 应用科学家，「LLM 落地到产品」的工程经验（评估、RAG、模式总结），偏实战。</li>
+    <li><a href="https://simonwillison.net/" target="_blank">Simon Willison</a> —— Django 联合创作者，几乎每天更新的 LLM 应用实验笔记。跟进「工具层发生了什么」最快的个人源。</li>
+    <li><a href="https://huyenchip.com/" target="_blank">Chip Huyen</a> —— 《Designing Machine Learning Systems》《AI Engineering》作者，ML 系统设计与 AI 工程化视角。</li>
+  </ul>
+
+  <h2>课程与书：系统学习的主干</h2>
+  <ul>
+    <li>★ <a href="https://zh.d2l.ai/" target="_blank">《动手学深度学习》d2l.ai（李沐等）</a> —— 免费、中英双语、代码与数学并重、可直接跑 notebook。中文学习者的第一主干教材。配套 B 站视频「跟李沐学AI」，包括逐段精读经典论文的「论文精读」系列。</li>
+    <li>★ <a href="https://cs231n.stanford.edu/" target="_blank">Stanford CS231n</a>（视觉/CNN）与 <a href="https://web.stanford.edu/class/cs224n/" target="_blank">CS224n</a>（NLP/Transformer）—— 深度学习时代影响力最大的两门大学课，讲义和作业全部公开。</li>
+    <li><a href="https://www.fast.ai/" target="_blank">fast.ai</a> —— 「先跑起来再深入」的自顶向下教学法，适合工程背景、想快速建立手感的人。</li>
+    <li><a href="https://huggingface.co/learn" target="_blank">Hugging Face Learn</a> —— LLM、RL、Agents、扩散模型的免费实战课程，紧贴最新生态。</li>
+    <li><a href="https://www.deeplearningbook.org/" target="_blank">《Deep Learning》（Goodfellow 等）</a> —— 理论基础的经典参考书，免费在线。啃不动可以当字典查。</li>
+    <li><a href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank">Sutton & Barto《Reinforcement Learning》</a> —— RL 圣经，免费 PDF。第 8 章学 RLHF 前值得读前几章。Sutton 的短文 <a href="http://www.incompleteideas.net/IncIdeas/BitterLesson.html" target="_blank">《The Bitter Lesson》</a>是理解「规模 vs 人工先验」之争的必读，只有两页。</li>
+    <li>Chip Huyen《AI Engineering》（2025）—— 把模型变成产品的全栈视角：评估、数据管线、部署、监控。本课程第 8/9/13 章实战思想的成体系延伸，AI 工程师转型第一书。</li>
+    <li>Iusztin & Labonne《LLM Engineering Handbook》—— 提示工程、微调、RAG、评估到生产模式的动手手册，适合学完本课程后做第二个完整项目时对照。</li>
+  </ul>
+
+  <h2>视频频道</h2>
+  <ul>
+    <li>★ <a href="https://www.youtube.com/@3blue1brown" target="_blank">3Blue1Brown</a> —— 数学直觉可视化天花板，神经网络系列是本课程第 1、3、6 章的指定视频。</li>
+    <li>★ <a href="https://www.youtube.com/@AndrejKarpathy" target="_blank">Andrej Karpathy</a> —— 《Neural Networks: Zero to Hero》系列：从手写反向传播到从零构建 GPT 再到「Deep Dive into LLMs」，全网最佳 LLM 实现教学。</li>
+    <li><a href="https://www.youtube.com/@statquest" target="_blank">StatQuest</a> —— 把统计与经典 ML 掰开揉碎，BAM！适合补基础。</li>
+    <li><a href="https://www.youtube.com/@WelchLabsVideo" target="_blank">Welch Labs</a> —— 制作精良的深度专题（AlphaFold、扩散模型、机器学习史）。</li>
+    <li><a href="https://www.youtube.com/@YannicKilcher" target="_blank">Yannic Kilcher</a> —— 论文速读与犀利点评，跟进研究前沿。</li>
+    <li><a href="https://space.bilibili.com/1567748478" target="_blank">跟李沐学AI（B站）</a> —— 论文精读系列用中文逐段精读 Transformer、GPT、CLIP 等经典论文，质量极高。</li>
+  </ul>
+
+  <h2>论文：怎么追、去哪追</h2>
+  <ul>
+    <li><a href="https://arxiv.org/list/cs.CL/recent" target="_blank">arXiv</a>（cs.CL / cs.LG / cs.CV）—— 一手论文源头。直接刷会被淹没，建议配合下面的过滤器用。</li>
+    <li>★ <a href="https://huggingface.co/papers" target="_blank">Hugging Face Daily Papers</a> —— 社区投票出的每日热门论文，信噪比最好的「论文过滤器」。</li>
+    <li><a href="https://paperswithcode.com/" target="_blank">Papers with Code</a> —— 按任务找 SOTA 与对应代码实现。</li>
+    <li><a href="https://www.alphaxiv.org/" target="_blank">alphaXiv</a> —— arXiv 论文的讨论层，可以看到作者答疑。</li>
+    <li><a href="https://www.semanticscholar.org/" target="_blank">Semantic Scholar</a> —— 引文网络与文献综述辅助。</li>
+  </ul>
+
+  <h2>排行榜与评测：模型到底谁强</h2>
+  <ul>
+    <li>★ <a href="https://lmarena.ai/" target="_blank">LMArena（原 Chatbot Arena）</a> —— 真人盲测对战的 Elo 排行，比单一 benchmark 更难作弊，但注意它衡量的是「人类偏好」而非能力上限。</li>
+    <li><a href="https://livebench.ai/" target="_blank">LiveBench</a> / <a href="https://scale.com/leaderboard" target="_blank">SEAL</a> —— 防污染设计的能力评测（题目定期更新/私有）。</li>
+    <li><a href="https://artificialanalysis.ai/" target="_blank">Artificial Analysis</a> —— 各模型的价格/速度/质量横向对比，做选型和成本核算（第 9 章）必备。</li>
+    <li><a href="https://www.swebench.com/" target="_blank">SWE-bench</a> —— 真实 GitHub issue 修复能力，Agentic coding 的硬指标（第 11 章）。</li>
+  </ul>
+
+  <h2>Newsletter 与播客：定期投喂</h2>
+  <ul>
+    <li>★ <a href="https://importai.substack.com/" target="_blank">Import AI（Jack Clark）</a> —— Anthropic 联创每周精选，技术+政策视角，结尾的科幻小品是彩蛋。</li>
+    <li><a href="https://www.deeplearning.ai/the-batch/" target="_blank">The Batch（Andrew Ng）</a> —— 每周要闻+吴恩达的观点信。</li>
+    <li><a href="https://news.smol.ai/" target="_blank">AI News（smol.ai）</a> —— 自动聚合 Discord/Reddit/X 的每日讨论摘要，「全网今天在聊什么」一站看完。</li>
+    <li><a href="https://www.latent.space/" target="_blank">Latent Space</a> —— AI 工程师视角的播客+Newsletter，对一线从业者访谈质量很高。</li>
+    <li><a href="https://www.interconnects.ai/" target="_blank">Interconnects（Nathan Lambert）</a> —— RLHF/开源模型训练的圈内深度分析，第 8 章主题的最佳跟踪源。</li>
+    <li><a href="https://thesequence.substack.com/" target="_blank">TheSequence</a> —— 面向 ML 工程师与 infra 团队的双周深潜：LLM 系统设计、AI 基础设施、MLOps，偏工程实现层（第 7/9 章主题的延伸阅读）。</li>
+  </ul>
+
+  <h2>实验室与官方博客：一手信息</h2>
+  <ul>
+    <li><a href="https://www.anthropic.com/research" target="_blank">Anthropic Research</a> 与 <a href="https://www.anthropic.com/engineering" target="_blank">Engineering Blog</a> —— 可解释性、Constitutional AI、Agent 构建实践（第 11 章引用其 agent 设计文章）。</li>
+    <li><a href="https://openai.com/research/" target="_blank">OpenAI Research</a> · <a href="https://deepmind.google/research/" target="_blank">Google DeepMind</a> · <a href="https://ai.meta.com/research/" target="_blank">Meta AI</a> —— 三大前沿实验室的发布页。</li>
+    <li><a href="https://qwen.ai/blog" target="_blank">Qwen Blog</a> · <a href="https://api-docs.deepseek.com/news" target="_blank">DeepSeek News</a> —— 开源权重模型两大主力的技术报告，训练细节披露常比闭源模型多得多，是学习第 7、8 章内容的真实教材。</li>
+    <li><a href="https://huggingface.co/blog" target="_blank">Hugging Face Blog</a> —— 开源生态风向标，常有把新技术讲透的深度长文（如 FineWeb 数据集报告、Ultra-Scale Playbook 分布式训练手册）。</li>
+  </ul>
+
+  <h2>社区</h2>
+  <ul>
+    <li><a href="https://www.reddit.com/r/LocalLLaMA/" target="_blank">r/LocalLLaMA</a> —— 本地跑模型/微调/量化的最活跃社区，第 13 章实战话题（MLX、LoRA、小模型选型）的日常讨论都在这里。</li>
+    <li><a href="https://huggingface.co/" target="_blank">Hugging Face Hub</a> —— 模型/数据集/Space 的 GitHub，看 trending 即可感知生态热点。</li>
+    <li><a href="https://github.com/trending/python" target="_blank">GitHub Trending</a> —— 工具层的新东西通常先在这里冒头。</li>
+  </ul>
+
+  <div class="note"><strong>追踪策略建议</strong>（避免信息焦虑）：① 每日只看一个聚合源（HF Daily Papers 或 AI News）；② 每周读一篇深度长文（Lilian Weng / 苏剑林 / Raschka 任选）；③ 每月挑一篇重要论文配合「李沐论文精读」式的方法完整读完；④ 动手永远优先于阅读——课程第 6 章之后，你应该能直接读懂大部分新模型的技术报告，那时一手信息（论文+官方博客）的价值会远超二手解读。</div>
+
+  <div class="chapter-nav">
+    <a href="../index.html"><div class="nav-label">◀ PREV</div><div class="nav-title">课程主页</div></a>
+    <a href="00-history.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">序章 · AI 七十年</div></a>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

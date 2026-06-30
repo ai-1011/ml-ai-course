@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 7 章 · 大语言模型 I：预训练 — 潜空间实验室</title>
+<title>Chapter 7 · Large Language Models I: Pretraining — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -18,263 +18,264 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="../progress.html">~/学习进度</a>
-  <a href="../index.html">~/课程主页</a>
+  <a href="../zh/chapters/07-llm-pretraining.html" class="lang-switch">中文</a>
+  <a href="../progress.html">~/progress</a>
+  <a href="../index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">chapter 07 / llm-pretraining · 预计学习时间 150-180 分钟</p>
-  <h1>大语言模型 I<br>预训练：<em>压缩</em>整个互联网</h1>
+  <p class="subtitle" style="margin-top:48px">chapter 07 / llm-pretraining · estimated time 150-180 min</p>
+  <h1>Large Language Models I<br>Pretraining: <em>Compressing</em> the Entire Internet</h1>
 
   <div class="audio-card bbox">
     <span class="a-icon">🎙️</span>
     <div>
-      <div class="a-label">AUDIO // 本章语音导读</div>
+      <div class="a-label">AUDIO // Chapter Audio Guide</div>
       <audio controls preload="none" src="../audio/07-intro.m4a"></audio>
     </div>
   </div>
 
   <div class="toc">
-    <div class="toc-title">本章目录</div>
+    <div class="toc-title">Chapter Contents</div>
     <ol>
-      <li><a href="#sec1">预训练目标：下一词预测的深意</a></li>
-      <li><a href="#sec2">Tokenization：BPE 与它背的锅</a></li>
-      <li><a href="#sec3">Scaling Laws：从 Kaplan 到 Chinchilla 到「过训练」</a></li>
-      <li><a href="#sec4">交互实验室：Scaling 计算器</a></li>
-      <li><a href="#sec5">数据工程：万亿 token 从哪来</a></li>
-      <li><a href="#sec6">分布式训练：把一个模型切到一万张卡上</a></li>
-      <li><a href="#sec7">Dense vs MoE：两种放大方式的权衡</a></li>
-      <li><a href="#sec8">线性/混合注意力：对 O(n²) 的反叛</a></li>
-      <li><a href="#sec9">训练实务：超参、loss 曲线与玄学</a></li>
-      <li><a href="#sec10">章节测验</a></li>
+      <li><a href="#sec1">The Pretraining Objective: The Deeper Meaning of Next-Token Prediction</a></li>
+      <li><a href="#sec2">Tokenization: BPE and the Blame It Takes</a></li>
+      <li><a href="#sec3">Scaling Laws: From Kaplan to Chinchilla to "Overtraining"</a></li>
+      <li><a href="#sec4">Interactive Lab: The Scaling Calculator</a></li>
+      <li><a href="#sec5">Data Engineering: Where Do Trillions of Tokens Come From</a></li>
+      <li><a href="#sec6">Distributed Training: Slicing One Model Across Ten Thousand GPUs</a></li>
+      <li><a href="#sec7">Dense vs. MoE: Trade-offs Between Two Ways of Scaling Up</a></li>
+      <li><a href="#sec8">Linear / Hybrid Attention: The Revolt Against O(n²)</a></li>
+      <li><a href="#sec9">Training in Practice: Hyperparameters, Loss Curves, and Black Magic</a></li>
+      <li><a href="#sec10">Chapter Quiz</a></li>
     </ol>
   </div>
 
-  <h2 id="sec1">预训练目标：下一词预测的深意</h2>
-  <p>形式上，预训练简单到令人失望——第 2 章的 softmax 交叉熵，类别是约 10 万个 token，对语料里每个位置最大化下一个 token 的对数概率：</p>
+  <h2 id="sec1">The Pretraining Objective: The Deeper Meaning of Next-Token Prediction</h2>
+  <p>Formally, pretraining is disappointingly simple—the softmax cross-entropy from Chapter 2, with about 100,000 token classes, maximizing the log-probability of the next token at every position in the corpus:</p>
   $$L = -\frac{1}{T}\sum_{t=1}^{T} \log P_\theta\big(x_t \mid x_{&lt;t}\big)$$
-  <p>深意在「什么样的文本会出现在语料里」。预测「巴黎是法国的____」需要事实；预测「因此 x = ____」需要做完前面的代数；预测侦探小说最后一页「凶手是____」需要消化全书线索。<strong>下一词预测是一个任务的超集</strong>：损失压得足够低，语法、事实、推理被一并逼出来——不是模型「想」学它们，而是不学就压不下去。</p>
-  <div class="insight">信息论视角（Karpathy「训练即压缩」的严格版）：$L$ 以 nat 计，换算成 bits/token 后正是用该模型做算术编码压缩语料的码长。「更低的 loss = 更好的压缩 = 对世界更好的预测模型」。GPT-3 约 0.7 bits/字符，远低于 gzip 的 ~2.5——它对文本的「理解」可以用压缩率严格度量。这也解释了为什么 loss 上 0.01 的差距在能力上是肉眼可见的：指数空间里的 0.01。</div>
+  <p>The depth lies in "what kind of text appears in the corpus." Predicting "Paris is the ____ of France" requires facts; predicting "therefore x = ____" requires having done the preceding algebra; predicting "the murderer is ____" on the last page of a detective novel requires digesting the whole book's clues. <strong>Next-token prediction is a superset of tasks</strong>: push the loss low enough and grammar, facts, and reasoning are all squeezed out together—not because the model "wants" to learn them, but because without them the loss won't go down.</p>
+  <div class="insight">An information-theoretic view (the rigorous version of Karpathy's "training is compression"): $L$ measured in nats, converted to bits/token, is exactly the code length for compressing the corpus with arithmetic coding using this model. "Lower loss = better compression = a better predictive model of the world." GPT-3 achieves about 0.7 bits/character, far below gzip's ~2.5—its "understanding" of text can be rigorously measured by compression ratio. This also explains why a 0.01 difference in loss is visibly noticeable in capability: it is 0.01 in exponent space.</div>
 
-  <h2 id="sec2">Tokenization：BPE 与它背的锅</h2>
-  <p>模型不读字符，读 token。BPE（字节对编码）的算法朴素得像作业题：从 256 个字节开始，<strong>反复找语料中最高频的相邻 pair 合并成新 token</strong>，直到词表达到目标大小（GPT-4 约 10 万）：</p>
-  <pre><code>语料: "low lower lowest"  词表从字节开始
-第1轮: 最高频 pair = (l,o) → 合并 "lo"     词表 +1
-第2轮: 最高频 pair = (lo,w) → 合并 "low"   词表 +1
-第3轮: (low,e) → "lowe" …… 直到 |V| = 目标</code></pre>
-  <p>词表大小是三方权衡：大词表 → 序列短（省 $O(n^2)$ 注意力）但嵌入矩阵大、稀有 token 训练不足；小词表反之。<strong>LLM 的很多「智障时刻」其实是 tokenizer 背锅</strong>：数不对 "strawberry" 里有几个 r（它看到的是 <code>[st][raw][berry]</code> 三个原子，不是 10 个字母）、算术不稳定（"1234" 可能切成 <code>[12][34]</code>，对位加法无从谈起）、中文每字 1-2 token 而英文每词 ~1.3 token（同样上下文窗口装的中文信息更少、API 计费更贵）。Karpathy 的暴论值得记住：「LLM 的每一个怪癖，追根溯源一半在 tokenizer。」</p>
+  <h2 id="sec2">Tokenization: BPE and the Blame It Takes</h2>
+  <p>The model doesn't read characters, it reads tokens. The BPE (Byte Pair Encoding) algorithm is as naive as a homework problem: start from 256 bytes, <strong>repeatedly find the most frequent adjacent pair in the corpus and merge it into a new token</strong>, until the vocabulary reaches the target size (GPT-4 is about 100,000):</p>
+  <pre><code>Corpus: "low lower lowest"  vocab starts from bytes
+Round 1: most frequent pair = (l,o) → merge "lo"     vocab +1
+Round 2: most frequent pair = (lo,w) → merge "low"   vocab +1
+Round 3: (low,e) → "lowe" …… until |V| = target</code></pre>
+  <p>Vocabulary size is a three-way trade-off: a large vocab → shorter sequences (saving $O(n^2)$ attention) but a larger embedding matrix and undertrained rare tokens; a small vocab is the reverse. <strong>Many of an LLM's "stupid moments" are actually the tokenizer taking the blame</strong>: miscounting how many r's are in "strawberry" (it sees the three atoms <code>[st][raw][berry]</code>, not 10 letters), unstable arithmetic ("1234" might be split into <code>[12][34]</code>, making digit-aligned addition impossible), and Chinese costing 1-2 tokens per character versus ~1.3 tokens per word for English (the same context window holds less Chinese information and the API bills more). Karpathy's blunt claim is worth remembering: "Every quirk of an LLM, traced to its root, is half the tokenizer's fault."</p>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 01</span>
     <div class="video-frame" data-yt="zduSFxRajkE"></div>
     <div class="video-meta">
-      <div class="v-title">Let's build the GPT Tokenizer（从零写 GPT 的分词器）</div>
-      <div class="v-author">Andrej Karpathy · Zero to Hero 第8集 <span class="v-duration">2:13:35</span></div>
+      <div class="v-title">Let's build the GPT Tokenizer (writing GPT's tokenizer from scratch)</div>
+      <div class="v-author">Andrej Karpathy · Zero to Hero Episode 8 <span class="v-duration">2:13:35</span></div>
     </div>
     <details class="video-guide">
-      <summary>观看指南 · 选跟写（前 1 小时性价比最高）</summary>
+      <summary>Viewing Guide · Watch and code along (the first hour has the best value)</summary>
       <ul>
-        <li><span class="ts">00:00</span> tokenizer 引发的全部怪相清单——先看病例再学解剖。</li>
-        <li><span class="ts">14:00</span> BPE 合并算法逐行实现——与本章伪代码对应。</li>
-        <li><span class="ts">57:00</span> GPT-2 → GPT-4 词表的 regex 切分规则演进——工业细节。</li>
+        <li><span class="ts">00:00</span> A full catalog of the strange behaviors tokenizers cause—see the case studies before learning the anatomy.</li>
+        <li><span class="ts">14:00</span> Line-by-line implementation of the BPE merge algorithm—corresponds to this chapter's pseudocode.</li>
+        <li><span class="ts">57:00</span> The evolution of the regex splitting rules from GPT-2 → GPT-4 vocabularies—industrial details.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec3">Scaling Laws：从 Kaplan 到 Chinchilla 到「过训练」</h2>
-  <p>2020 年 Kaplan 等人发现：损失对参数量 $N$、数据量 $D$、算力 $C$ 都呈<strong>幂律</strong>，跨七个数量级成立：</p>
+  <h2 id="sec3">Scaling Laws: From Kaplan to Chinchilla to "Overtraining"</h2>
+  <p>In 2020, Kaplan et al. found that loss follows a <strong>power law</strong> in parameter count $N$, data size $D$, and compute $C$, holding across seven orders of magnitude:</p>
   $$L(N) \propto N^{-0.076}, \qquad L(D) \propto D^{-0.095}, \qquad C \approx 6ND$$
-  <p>（$C \approx 6ND$ 的由来：前向每参数每 token 约 2 FLOPs（一乘一加），反向约 2 倍前向，合计 6。）Kaplan 的结论「优先放大 N」导致了 GPT-3 时代的「大模型、少数据」（175B 只喂 300B token）。2022 年 <strong>Chinchilla</strong> 修正了实验方法（每个算力点重新调学习率调度），结论翻转：<strong>给定算力下，N 和 D 应同比放大，最优配比约 $D^* \approx 20N$</strong>。70B 参数 × 1.4T token 的 Chinchilla 全面击败 4 倍大的 Gopher——半个领域的训练计划当场作废。</p>
-  <div class="note">2023 后的实践又演化了一步：<strong>故意「过训练」</strong>。Chinchilla 最优只管「训练算力买 loss」，没算<strong>推理成本</strong>——模型部署后每天要跑万亿 token，小模型每 token 便宜得多。所以 LLaMA-3 8B 喂了 15T token（D/N = 1875，是 Chinchilla 配比的 90 倍）：训练时多烧钱，换一个能力远超其体型的小模型，部署省回来。「训练最优 → 推理最优」的转向，是理解 2024 后模型谱系（为什么小模型越来越强）的钥匙。去计算器里亲手对比 GPT-3 和 LLaMA-3 8B 的 D/N 比。</div>
+  <p>(Where $C \approx 6ND$ comes from: the forward pass is about 2 FLOPs per parameter per token (one multiply, one add), the backward pass is about 2× the forward, totaling 6.) Kaplan's conclusion of "prioritize scaling N" led to the GPT-3 era's "big model, little data" (175B fed only 300B tokens). In 2022, <strong>Chinchilla</strong> corrected the experimental methodology (retuning the learning rate schedule at each compute point), and the conclusion flipped: <strong>for a given compute budget, N and D should be scaled in proportion, with an optimal ratio of about $D^* \approx 20N$</strong>. The Chinchilla model with 70B parameters × 1.4T tokens comprehensively beat the 4× larger Gopher—rendering half the field's training plans obsolete on the spot.</p>
+  <div class="note">Practice after 2023 evolved one step further: <strong>deliberate "overtraining."</strong> Chinchilla-optimal only cares about "buying loss with training compute" and doesn't account for <strong>inference cost</strong>—once deployed, a model runs trillions of tokens per day, and a smaller model is far cheaper per token. So LLaMA-3 8B was fed 15T tokens (D/N = 1875, which is 90× the Chinchilla ratio): spend more money during training to get a small model whose capability far exceeds its size, and recoup it during deployment. This shift from "training-optimal → inference-optimal" is the key to understanding the post-2024 model lineage (why small models keep getting stronger). Go to the calculator and compare the D/N ratios of GPT-3 and LLaMA-3 8B yourself.</div>
 
-  <h2 id="sec4">交互实验室：Scaling 计算器</h2>
-  <p><strong>必做实验：① 依次点五个预设</strong>，看 D/N 判定从「欠训练」（GPT-3，1.7:1）走到「推理最优」（LLaMA-3，1875:1）的历史轨迹；<strong>② 把 N 拉到 1T、D 设为 20N</strong>——看看 Chinchilla 最优地训一个万亿参数模型要多少张 H100 跑多少年，理解为什么万亿级模型几乎都是 MoE；<strong>③ 固定算力心算验证</strong>：N 翻倍、D 减半，C 不变——但 loss 不同，这正是 scaling law 要回答的问题。</p>
+  <h2 id="sec4">Interactive Lab: The Scaling Calculator</h2>
+  <p><strong>Required experiments: ① Click the five presets in order</strong> and watch the D/N verdict travel from "undertrained" (GPT-3, 1.7:1) to "inference-optimal" (LLaMA-3, 1875:1)—the historical trajectory; <strong>② Pull N up to 1T and set D to 20N</strong>—see how many H100s and how many years it takes to train a trillion-parameter model Chinchilla-optimally, and understand why trillion-scale models are almost all MoE; <strong>③ Verify by mental arithmetic at fixed compute</strong>: double N, halve D, C stays the same—but the loss differs, which is exactly the question scaling laws are meant to answer.</p>
 
   <div class="playground bbox">
     <h4>scaling.calculator(C = 6ND)</h4>
-    <p class="pg-hint">滑块均为对数刻度 · MFU 按 40% 计（实际大集群 35-45%）· MoE 模型按激活参数算 C</p>
+    <p class="pg-hint">Sliders are log-scale · MFU assumed at 40% (real large clusters are 35-45%) · MoE models compute C from active parameters</p>
     <div id="scaling-lab"></div>
   </div>
 
-  <h2 id="sec5">数据工程：万亿 token 从哪来</h2>
-  <p>以 FineWeb（Hugging Face 公开复现的预训练数据管线，附录信息源有报告链接）为模板，从 Common Crawl 的 ~百 PB 原始网页到 15T 干净 token，每一步都是数量级的删减：</p>
+  <h2 id="sec5">Data Engineering: Where Do Trillions of Tokens Come From</h2>
+  <p>Using FineWeb (Hugging Face's openly reproduced pretraining data pipeline; the appendix sources have report links) as a template, going from Common Crawl's ~hundreds of PB of raw web pages to 15T clean tokens, every step is an order-of-magnitude cut:</p>
   <ol>
-    <li><strong>文本抽取</strong>：HTML 剥壳（导航栏/广告/模板噪声），抽取质量直接决定下游一切。</li>
-    <li><strong>语言识别 + 质量过滤</strong>：规则（标点比例、重复行）+ 模型打分（「这段文字像不像教科书」）。激进过滤反而伤多样性——质量阈值是精细的调参对象。</li>
-    <li><strong>去重</strong>：MinHash 模糊去重。重复数据是大忌——既浪费算力又放大记忆（隐私/版权风险），还会让 loss 虚低。</li>
-    <li><strong>评测集去污染</strong>：把 benchmark 题从训练集里抠掉（第 1 章纪律的万亿级版本），做不干净则分数全是假的。</li>
-    <li><strong>配比（data mixing）</strong>：网页/代码/书籍/论文/多语言按比例混合。<strong>代码比例是公认的推理能力杠杆</strong>——即使是非编程任务，代码训练也显著提升逻辑链质量。</li>
+    <li><strong>Text extraction</strong>: stripping the HTML shell (navigation bars/ads/template noise); extraction quality directly determines everything downstream.</li>
+    <li><strong>Language identification + quality filtering</strong>: rules (punctuation ratio, repeated lines) + model scoring ("does this passage look like a textbook"). Aggressive filtering actually hurts diversity—the quality threshold is a delicate object of tuning.</li>
+    <li><strong>Deduplication</strong>: MinHash fuzzy deduplication. Duplicate data is a major taboo—it wastes compute, amplifies memorization (privacy/copyright risk), and also makes loss artificially low.</li>
+    <li><strong>Benchmark decontamination</strong>: removing benchmark questions from the training set (the trillion-scale version of Chapter 1's discipline); do it poorly and all the scores are fake.</li>
+    <li><strong>Data mixing</strong>: web pages/code/books/papers/multilingual mixed in proportion. <strong>The code proportion is a widely acknowledged lever on reasoning ability</strong>—even for non-programming tasks, training on code significantly improves the quality of chains of logic.</li>
   </ol>
-  <p>关键纪律：<strong>基本只训 ~1 个 epoch</strong>（数据足够多时重复见同一数据收益骤减且加剧记忆）。对照第 1 章经典 ML 动辄几百 epoch——LLM 的过拟合主战场不在 epoch 数，在数据重复和污染。高质量数据耗尽（「data wall」）是 2025-2026 的真问题，应对路线：合成数据（强模型生成+过滤）、多模态数据、以及第 8 章的 RL（用算力换数据效率）。</p>
+  <p>The key discipline: <strong>train essentially only ~1 epoch</strong> (when there's enough data, the returns from seeing the same data again drop sharply and memorization worsens). Contrast Chapter 1's classical ML with hundreds of epochs—the main battleground for LLM overfitting is not the epoch count but data repetition and contamination. The exhaustion of high-quality data (the "data wall") is a real problem for 2025-2026, and the responses are: synthetic data (generated by a strong model + filtered), multimodal data, and the RL of Chapter 8 (trading compute for data efficiency).</p>
 
-  <h2 id="sec6">分布式训练：把一个模型切到一万张卡上</h2>
-  <p>70B 参数 × (权重 2 字节 + 梯度 2 + Adam 两个矩 8) ≈ <strong>840GB</strong>——单卡 80GB 装不下零头。四把刀，按「切什么」区分：</p>
+  <h2 id="sec6">Distributed Training: Slicing One Model Across Ten Thousand GPUs</h2>
+  <p>70B parameters × (weights 2 bytes + gradients 2 + Adam's two moments 8) ≈ <strong>840GB</strong>—a single 80GB GPU can't hold even a fraction. Four knives, distinguished by "what gets sliced":</p>
   <table>
-    <tr><th>策略</th><th>切什么</th><th>代价</th></tr>
-    <tr><td>数据并行 DP</td><td>切 batch，每卡完整模型副本</td><td>每步 all-reduce 梯度；显存不省</td></tr>
-    <tr><td>ZeRO / FSDP</td><td>把优化器状态/梯度/权重分片到各卡，用时临时聚合</td><td>通信换显存，DP 的显存解药</td></tr>
-    <tr><td>张量并行 TP</td><td>切单个矩阵乘（按行/列），几卡合算一层</td><td>每层两次 all-reduce，需 NVLink 级带宽，一般不出节点</td></tr>
-    <tr><td>流水线并行 PP</td><td>按层切段，不同卡管不同层</td><td>流水线「气泡」（首尾空转），用 micro-batch 填</td></tr>
+    <tr><th>Strategy</th><th>What gets sliced</th><th>Cost</th></tr>
+    <tr><td>Data Parallel DP</td><td>Slice the batch; each GPU holds a full model replica</td><td>All-reduce gradients each step; no memory saved</td></tr>
+    <tr><td>ZeRO / FSDP</td><td>Shard optimizer states/gradients/weights across GPUs, temporarily gathering when needed</td><td>Trades communication for memory; the memory cure for DP</td></tr>
+    <tr><td>Tensor Parallel TP</td><td>Slice a single matrix multiply (by row/column); several GPUs jointly compute one layer</td><td>Two all-reduces per layer; needs NVLink-class bandwidth, generally kept within a node</td></tr>
+    <tr><td>Pipeline Parallel PP</td><td>Slice into segments by layer; different GPUs handle different layers</td><td>Pipeline "bubbles" (head and tail idle time), filled with micro-batches</td></tr>
   </table>
-  <p>万卡训练是 <strong>3D 并行</strong>：节点内 TP（吃 NVLink 带宽）× 节点间 PP × 整体 DP/ZeRO。再加两件标配：<strong>混合精度</strong>（bf16 算、fp32 累积——bf16 指数位与 fp32 相同，不易溢出，已基本淘汰 fp16+loss scaling）和<strong>梯度检查点</strong>（不存中间激活，反向时重算——拿 1/3 的额外计算换一半以上的激活显存，几乎所有大模型训练默认开）。</p>
+  <p>Ten-thousand-GPU training is <strong>3D parallelism</strong>: TP within a node (eating NVLink bandwidth) × PP across nodes × overall DP/ZeRO. Plus two standard fixtures: <strong>mixed precision</strong> (compute in bf16, accumulate in fp32—bf16 has the same exponent bits as fp32, so it doesn't overflow easily, and it has largely retired fp16+loss scaling) and <strong>gradient checkpointing</strong> (don't store intermediate activations, recompute them in the backward pass—trading 1/3 extra compute for more than half the activation memory, enabled by default in almost all large-model training).</p>
 
-  <h2 id="sec7">Dense vs MoE：两种放大方式的权衡</h2>
-  <p>MoE（混合专家）把每层 FFN 复制成 $E$ 份「专家」，由路由器为每个 token 挑 top-$k$（如 8 选 1-2）个激活。效果：<strong>参数量 ×E，每 token 计算量几乎不变</strong>。DeepSeek-V3：总参数 671B，每 token 只激活 37B——用 37B 的算力买 671B 的知识容量。但天下没有免费午餐，权衡要细算：</p>
+  <h2 id="sec7">Dense vs. MoE: Trade-offs Between Two Ways of Scaling Up</h2>
+  <p>MoE (Mixture of Experts) replicates each layer's FFN into $E$ "experts," with a router picking the top-$k$ (e.g., 1-2 out of 8) to activate for each token. The effect: <strong>parameter count ×E, while the compute per token is almost unchanged</strong>. DeepSeek-V3: 671B total parameters, only 37B activated per token—buying the knowledge capacity of 671B with the compute of 37B. But there's no free lunch; the trade-offs need careful accounting:</p>
   <table>
     <tr><th></th><th>Dense</th><th>MoE</th></tr>
-    <tr><td>推理计算</td><td>全参数参与</td><td>只激活 top-k 专家，FLOPs 低</td></tr>
-    <tr><td>显存</td><td>= 参数量</td><td><strong>全部专家都要载入显存</strong>（路由是逐 token 的，没法预测下个 token 用谁）——计算省了，内存没省</td></tr>
-    <tr><td>训练工程</td><td>成熟、简单</td><td>难度高一档：负载均衡辅助 loss（防专家垮塌——少数专家垄断流量）、专家并行的 all-to-all 通信、容量因子调优</td></tr>
-    <tr><td>微调</td><td>开箱即用</td><td>路由在小数据下易失衡，框架支持参差</td></tr>
+    <tr><td>Inference compute</td><td>All parameters participate</td><td>Only the top-k experts are activated; low FLOPs</td></tr>
+    <tr><td>Memory</td><td>= parameter count</td><td><strong>All experts must be loaded into memory</strong> (routing is per-token, and you can't predict which one the next token will use)—compute is saved, memory is not</td></tr>
+    <tr><td>Training engineering</td><td>Mature, simple</td><td>A notch harder: load-balancing auxiliary loss (to prevent expert collapse—a few experts monopolizing traffic), all-to-all communication for expert parallelism, capacity-factor tuning</td></tr>
+    <tr><td>Fine-tuning</td><td>Works out of the box</td><td>Routing easily becomes imbalanced on small data; framework support is uneven</td></tr>
   </table>
-  <div class="warn">实践推论：<strong>资源受限的垂直场景（本地部署、单机微调）优先选 dense</strong>——MoE 的「计算便宜」要在显存管够、且框架对其训练支持成熟的前提下才兑现；在统一内存的 Mac/单卡环境里，把 671B 专家全部塞进内存的代价远超 37B dense 的全部成本。训练侧更是如此（负载均衡与通信的复杂度）。第 13 章实战章会用真实数字展开这笔账。</div>
+  <div class="warn">Practical corollary: <strong>for resource-constrained vertical scenarios (local deployment, single-machine fine-tuning), prefer dense</strong>—MoE's "cheap compute" only pays off when memory is ample and the framework's training support for it is mature; in a unified-memory Mac/single-GPU environment, the cost of cramming all 671B experts into memory far exceeds the entire cost of a 37B dense model. This is even more true on the training side (the complexity of load balancing and communication). The hands-on Chapter 13 will lay out this account with real numbers.</div>
 
-  <h2 id="sec8">线性/混合注意力：对 O(n²) 的反叛</h2>
-  <p>第 6 章埋的雷：注意力对序列长度是 $O(n^2)$——128K 上下文时，注意力矩阵本身就是天文数字。一条活跃的研究线试图把它压到 $O(n)$：<strong>线性注意力 / 状态空间模型</strong>（Mamba、RWKV、DeltaNet 系），思想可粗暴概括为「把 KV 历史压缩进一个固定大小的循环状态」——某种意义上是带着 Transformer 的训练并行性<strong>回到 RNN</strong>（第 5 章的幽灵）。纯线性模型的检索能力（「大海捞针」）仍逊于全注意力，所以 2025-2026 的主流妥协是<strong>混合架构</strong>：大部分层用线性注意力，每隔几层插一层全注意力兜底（Qwen3.5、MiniMax 等均属此类）。</p>
-  <div class="insight"><strong>纸面 FLOPs ≠ 实际吞吐</strong>，新架构的隐形成本是框架成熟度。一个真实对照实验（2026 年，Apple Silicon + mlx-lm 训练场景）：同机、同数据、同 LoRA 规模下，<strong>经典 dense Transformer 比 delta-net 系混合架构快 15 倍吞吐、省 3/4 内存</strong>——差距 100% 来自训练框架对新算子的实现成熟度（融合 kernel、内存布局优化都没跟上），而非架构本身的理论属性。工程启示：<strong>选架构时要审计「目标框架对它的支持成熟度」，理论复杂度只是故事的一半</strong>。新架构从论文到生态打磨好 kernel，通常滞后 1-2 年。</div>
+  <h2 id="sec8">Linear / Hybrid Attention: The Revolt Against O(n²)</h2>
+  <p>The landmine planted in Chapter 6: attention is $O(n^2)$ in sequence length—at 128K context, the attention matrix alone is an astronomical figure. An active line of research tries to compress it to $O(n)$: <strong>linear attention / state space models</strong> (the Mamba, RWKV, DeltaNet families), whose idea can be crudely summarized as "compress the KV history into a fixed-size recurrent state"—in a sense a <strong>return to the RNN</strong> (the ghost of Chapter 5) while keeping the Transformer's training parallelism. The retrieval ability ("needle in a haystack") of pure linear models still lags full attention, so the mainstream compromise of 2025-2026 is <strong>hybrid architectures</strong>: most layers use linear attention, with a full-attention layer inserted every few layers as a backstop (Qwen3.5, MiniMax, etc. all fall into this category).</p>
+  <div class="insight"><strong>Paper FLOPs ≠ actual throughput</strong>; the hidden cost of new architectures is framework maturity. A real controlled experiment (2026, Apple Silicon + mlx-lm training scenario): on the same machine, same data, same LoRA scale, <strong>a classic dense Transformer had 15× the throughput and used 3/4 less memory than a delta-net-family hybrid architecture</strong>—the gap was 100% due to the training framework's implementation maturity for the new operators (fused kernels and memory-layout optimizations hadn't caught up), not the architecture's theoretical properties. The engineering lesson: <strong>when choosing an architecture, audit "the target framework's support maturity for it"; theoretical complexity is only half the story</strong>. From a paper's new architecture to an ecosystem with well-polished kernels usually lags by 1-2 years.</div>
 
-  <h2 id="sec9">训练实务：超参、loss 曲线与玄学</h2>
-  <p>一份典型 LLM 预训练配置，每一项你都在前面章节推导过：</p>
-  <pre><code>optimizer:  AdamW(β₁=0.9, β₂=0.95, weight_decay=0.1)   # 第3章；β₂ 调低应对梯度噪声
-lr:         warmup 2000 步 → 余弦衰减到峰值的 10%        # 第1章 SGD 噪声地板的解药
-grad_clip:  1.0                                          # 第5章梯度裁剪
-precision:  bf16（fp32 master weights）                  # 本章 §6
-batch:      ~4M token/步（数百万级）                      # 第1章 mini-batch 的极端形态</code></pre>
+  <h2 id="sec9">Training in Practice: Hyperparameters, Loss Curves, and Black Magic</h2>
+  <p>A typical LLM pretraining configuration, every item of which you derived in earlier chapters:</p>
+  <pre><code>optimizer:  AdamW(β₁=0.9, β₂=0.95, weight_decay=0.1)   # Ch.3; β₂ lowered to handle gradient noise
+lr:         warmup 2000 steps → cosine decay to 10% of peak  # Ch.1 cure for the SGD noise floor
+grad_clip:  1.0                                          # Ch.5 gradient clipping
+precision:  bf16 (fp32 master weights)                  # this chapter §6
+batch:      ~4M tokens/step (millions)                  # Ch.1 mini-batch in its extreme form</code></pre>
   <ul>
-    <li><strong>读 loss 曲线</strong>：健康的预训练 loss 是平滑幂律下降（log-log 图上近似直线）。<strong>loss spike</strong>（突然跳升）是大训练的常见病——典型处理：回滚到上个 checkpoint + 跳过出事的数据批次。</li>
-    <li><strong>涌现与相变</strong>：宏观 loss 平滑，但具体能力（三位数加法、某语言翻译）常呈台阶式突现。「grokking」现象（小模型在过拟合很久之后突然泛化）提示我们：loss 平滑下降的表面下，内部表示可能在发生离散的重组。评测要看能力面板，不能只看 loss。</li>
-    <li><strong>「垂直领域要不要重新预训练？」</strong>——2026 年行业共识是<strong>几乎从不</strong>。预训练是亿美元级游戏，且自家从头训的基座永远追不上最新开源基座（Qwen/LLaMA/DeepSeek 的迭代速度）。正确姿势：<strong>站在最新基座上做后训练</strong>（继续预训练注入领域语料 → SFT → RL，即第 8 章全部内容）。从头预训练只剩三个理由：前沿实验室、主权/合规需求、架构研究。</li>
+    <li><strong>Reading the loss curve</strong>: a healthy pretraining loss is a smooth power-law decline (approximately a straight line on a log-log plot). A <strong>loss spike</strong> (a sudden jump up) is a common ailment of large training runs—the typical fix: roll back to the previous checkpoint + skip the offending data batch.</li>
+    <li><strong>Emergence and phase transitions</strong>: the macroscopic loss is smooth, but specific abilities (three-digit addition, translating a certain language) often appear suddenly in step-like jumps. The "grokking" phenomenon (a small model suddenly generalizing long after overfitting) reminds us that beneath the surface of a smoothly declining loss, the internal representations may be undergoing discrete reorganization. Evaluation must look at the capability dashboard, not just the loss.</li>
+    <li><strong>"Should a vertical domain re-pretrain from scratch?"</strong>—the 2026 industry consensus is <strong>almost never</strong>. Pretraining is a hundred-million-dollar game, and a foundation you train from scratch in-house will never catch up to the latest open-source foundation (the iteration speed of Qwen/LLaMA/DeepSeek). The right posture: <strong>do post-training on top of the latest foundation</strong> (continued pretraining to inject domain corpora → SFT → RL, i.e., the entire content of Chapter 8). Only three reasons remain for pretraining from scratch: frontier labs, sovereignty/compliance needs, and architecture research.</li>
   </ul>
 
-  <p>收尾视频：Karpathy 的 3.5 小时通览把本章（预训练）和下一章（后训练）串成完整图景，看完它你对「ChatGPT 是怎么炼成的」将有工程级的理解：</p>
+  <p>The closing video: Karpathy's 3.5-hour overview ties this chapter (pretraining) and the next (post-training) into a complete picture; after watching it you'll have an engineering-level understanding of "how ChatGPT is made":</p>
 
   <div class="video-card bbox">
-    <span class="v-tag">VIDEO 02 · 通览大餐</span>
+    <span class="v-tag">VIDEO 02 · The Grand Overview Feast</span>
     <div class="video-frame" data-yt="7xTGNNLPyMI"></div>
     <div class="video-meta">
-      <div class="v-title">Deep Dive into LLMs like ChatGPT（深入理解 ChatGPT 类大模型）</div>
+      <div class="v-title">Deep Dive into LLMs like ChatGPT</div>
       <div class="v-author">Andrej Karpathy <span class="v-duration">3:31:24</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南 · 本章看前半（预训练），第 8 章回来看后半</summary>
+      <summary>Viewing Guide · Watch the first half for this chapter (pretraining); come back for the second half in Chapter 8</summary>
       <ul>
-        <li><span class="ts">00:00</span> FineWeb 数据管线实地讲解——§5 的可视化版本。</li>
-        <li><span class="ts">14:30</span> tokenization 再回顾——巩固 §2。</li>
-        <li><span class="ts">31:00</span> 训练过程、loss、以及「base model 是互联网文档模拟器」——预训练完成时你得到的是什么（以及它还不是什么）。</li>
-        <li><span class="ts">1:20:00</span> 之后进入 SFT/RLHF——第 8 章的预告片。</li>
+        <li><span class="ts">00:00</span> A hands-on walkthrough of the FineWeb data pipeline—the visualized version of §5.</li>
+        <li><span class="ts">14:30</span> Tokenization revisited—reinforcing §2.</li>
+        <li><span class="ts">31:00</span> The training process, loss, and "the base model is an internet-document simulator"—what you get when pretraining is done (and what it is not yet).</li>
+        <li><span class="ts">1:20:00</span> After this it enters SFT/RLHF—a trailer for Chapter 8.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec10">章节测验</h2>
+  <h2 id="sec10">Chapter Quiz</h2>
   <div class="quiz" data-quiz-id="ch7"></div>
 
   <div class="chapter-nav">
-    <a href="06-transformer.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 6 章 · Transformer 架构深度解析</div></a>
-    <a href="08-llm-alignment.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 8 章 · 对齐与微调（迭代中…）</div></a>
+    <a href="06-transformer.html"><div class="nav-label">◀ PREV</div><div class="nav-title">Chapter 6 · A Deep Dive into the Transformer Architecture</div></a>
+    <a href="08-llm-alignment.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">Chapter 8 · Alignment and Fine-tuning (in progress…)</div></a>
   </div>
 </div>
 
 <script>
 window.QUIZ_DATA = [
   {
-    q: "「下一词预测是任务的超集」的准确含义是？",
+    q: "What is the precise meaning of \"next-token prediction is a superset of tasks\"?",
     opts: [
-      "下一词预测比其他任务更简单",
-      "把语料的预测损失压到足够低，必然要求模型掌握语法、事实、推理等能力——它们是降低损失的必要手段",
-      "模型只需要记住语料",
-      "下一词预测可以替代所有评测"
+      "Next-token prediction is simpler than other tasks",
+      "Pushing the corpus's prediction loss low enough necessarily requires the model to master grammar, facts, reasoning, and so on—they are the necessary means of reducing the loss",
+      "The model only needs to memorize the corpus",
+      "Next-token prediction can replace all evaluation"
     ],
     a: 1,
-    explain: "预测「凶手是__」需要消化全书线索。能力不是被「教」出来的，是被压缩目标「逼」出来的。信息论视角：loss=压缩码长，更好的压缩=更好的世界模型。"
+    explain: "Predicting \"the murderer is __\" requires digesting the whole book's clues. Capabilities are not \"taught\"; they are \"forced out\" by the compression objective. Information-theoretic view: loss = compression code length, better compression = a better world model."
   },
   {
-    q: "LLM 数不清 strawberry 里有几个 r，根本原因是？",
+    q: "What is the root cause of an LLM not being able to count how many r's are in strawberry?",
     opts: [
-      "模型参数不够",
-      "tokenizer 把单词切成 [st][raw][berry] 等原子块，模型从未「看见」过字母序列",
-      "训练数据里没有这个词",
-      "注意力机制的缺陷"
+      "The model doesn't have enough parameters",
+      "The tokenizer splits the word into atomic blocks like [st][raw][berry], and the model has never \"seen\" the letter sequence",
+      "The word isn't in the training data",
+      "A flaw in the attention mechanism"
     ],
     a: 1,
-    explain: "token 是模型的最小感知单位，字母级信息在输入层就被抹掉了。同理：算术不稳（数字切块）、中文 token 效率低（窗口和计费劣势）。Karpathy：LLM 怪癖的一半源头在 tokenizer。"
+    explain: "The token is the model's smallest unit of perception; letter-level information is already erased at the input layer. By the same token: unstable arithmetic (numbers split into blocks), low Chinese token efficiency (window and billing disadvantages). Karpathy: half the source of an LLM's quirks is the tokenizer."
   },
   {
-    q: "C ≈ 6ND 中 6 的来源是？",
+    q: "Where does the 6 in C ≈ 6ND come from?",
     opts: [
-      "6 层网络",
-      "前向每参数每 token 约 2 FLOPs（乘+加），反向约为前向 2 倍，合计 ≈6",
-      "Adam 有 6 个超参数",
-      "经验拟合无物理含义"
+      "A 6-layer network",
+      "The forward pass is about 2 FLOPs per parameter per token (multiply + add), and the backward pass is about 2× the forward, totaling ≈6",
+      "Adam has 6 hyperparameters",
+      "An empirical fit with no physical meaning"
     ],
     a: 1,
-    explain: "每个参数在前向贡献一次乘加（2 FLOPs），反向传播需要算激活梯度和权重梯度（≈4 FLOPs）。这个速算公式是估算任何训练预算的起点（计算器内核就是它）。"
+    explain: "Each parameter contributes one multiply-add in the forward pass (2 FLOPs); backpropagation needs to compute activation gradients and weight gradients (≈4 FLOPs). This quick formula is the starting point for estimating any training budget (and it's the kernel of the calculator)."
   },
   {
-    q: "Chinchilla 的核心结论是？",
+    q: "What is Chinchilla's core conclusion?",
     opts: [
-      "模型越大越好，数据无所谓",
-      "给定算力预算，参数量与数据量应同比放大，最优约 D≈20N——当时多数大模型都严重欠训练",
-      "数据越多越好，模型可以无限小",
-      "scaling law 不成立"
+      "The bigger the model the better, data doesn't matter",
+      "For a given compute budget, parameter count and data size should be scaled in proportion, with an optimum of about D≈20N—at the time, most large models were severely undertrained",
+      "The more data the better, the model can be infinitely small",
+      "Scaling laws don't hold"
     ],
     a: 1,
-    explain: "GPT-3 的 D/N 只有 1.7:1，远低于 20:1——同样算力下，更小的模型配更多数据 loss 更低（70B Chinchilla 击败 280B Gopher）。这篇论文让半个领域重写了训练计划。"
+    explain: "GPT-3's D/N was only 1.7:1, far below 20:1—for the same compute, a smaller model with more data has lower loss (the 70B Chinchilla beat the 280B Gopher). This paper made half the field rewrite their training plans."
   },
   {
-    q: "LLaMA-3 8B 用 15T token（D/N≈1875）远超 Chinchilla 配比，动机是？",
+    q: "LLaMA-3 8B used 15T tokens (D/N≈1875), far exceeding the Chinchilla ratio. What's the motivation?",
     opts: [
-      "Meta 算错了",
-      "推理最优：训练多烧算力换更强的小模型，部署时每 token 成本低得多——总账（训练+海量推理）更划算",
-      "数据不要钱",
-      "为了防止过拟合"
+      "Meta did the math wrong",
+      "Inference-optimal: burn more compute in training to get a stronger small model, whose per-token cost at deployment is far lower—the total bill (training + massive inference) is more economical",
+      "Data is free",
+      "To prevent overfitting"
     ],
     a: 1,
-    explain: "Chinchilla 只优化「训练算力→loss」，没算部署后每天万亿 token 的推理账。过训练小模型 = 把一次性训练成本换成持续的推理节省。这是 2024 后小模型越来越强的经济学根源。"
+    explain: "Chinchilla only optimizes \"training compute → loss\" and doesn't account for the inference bill of trillions of tokens per day after deployment. Overtraining a small model = converting a one-time training cost into ongoing inference savings. This is the economic root of small models getting stronger after 2024."
   },
   {
-    q: "MoE「计算省了，内存没省」的原因是？",
+    q: "Why is it that for MoE \"compute is saved, but memory is not\"?",
     opts: [
-      "路由器本身参数很大",
-      "路由逐 token 动态决定用哪个专家，无法预知，所有专家都必须常驻显存；FLOPs 只按激活的 top-k 算",
-      "MoE 的专家比 dense 层大",
-      "这个说法是错的，内存也省了"
+      "The router itself has a lot of parameters",
+      "Routing dynamically decides per token which expert to use, which can't be predicted, so all experts must reside in memory; FLOPs are counted only for the activated top-k",
+      "MoE's experts are larger than dense layers",
+      "This claim is wrong; memory is saved too"
     ],
     a: 1,
-    explain: "DeepSeek-V3 每 token 只算 37B，但 671B 全部要在显存里待命。这正是资源受限场景（单机/统一内存/本地微调）优先选 dense 的核心理由——加上 MoE 训练的负载均衡 loss 和 all-to-all 通信复杂度。"
+    explain: "DeepSeek-V3 computes only 37B per token, but all 671B must stand by in memory. This is exactly the core reason resource-constrained scenarios (single-machine/unified-memory/local fine-tuning) prefer dense—plus the load-balancing loss and all-to-all communication complexity of MoE training."
   },
   {
-    q: "同机同数据下 dense 比某混合注意力架构训练吞吐高 15 倍，最可能的原因是？",
+    q: "On the same machine and same data, dense had 15× the training throughput of a certain hybrid-attention architecture. What is the most likely reason?",
     opts: [
-      "混合架构理论复杂度更高",
-      "训练框架对新架构算子的实现不成熟（缺融合 kernel、内存布局未优化）——纸面 FLOPs ≠ 实际吞吐",
-      "dense 模型参数更少",
-      "数据更适合 dense"
+      "The hybrid architecture has higher theoretical complexity",
+      "The training framework's implementation of the new architecture's operators is immature (missing fused kernels, unoptimized memory layout)—paper FLOPs ≠ actual throughput",
+      "The dense model has fewer parameters",
+      "The data is better suited to dense"
     ],
     a: 1,
-    explain: "线性注意力理论 FLOPs 更低，但新算子从论文到生态打磨好高效 kernel 通常滞后 1-2 年。选架构必须审计目标框架的支持成熟度——对照实验（控制变量定位根因）是验证这类问题的标准方法论。"
+    explain: "Linear attention has lower theoretical FLOPs, but it usually takes 1-2 years from a paper's new operator to an ecosystem with well-polished efficient kernels. Choosing an architecture must audit the target framework's support maturity—a controlled experiment (controlling variables to locate the root cause) is the standard methodology for verifying such issues."
   },
   {
-    q: "LLM 预训练基本只跑 ~1 epoch，原因是？",
+    q: "Why does LLM pretraining basically run only ~1 epoch?",
     opts: [
-      "算力不够跑第二遍",
-      "数据足够大时，重复数据收益骤减且加剧逐字记忆（隐私/版权/泛化风险）；不重复的新数据永远更有价值",
-      "1 epoch 是数学最优",
-      "防止灾难性遗忘"
+      "Not enough compute to run a second pass",
+      "When the data is large enough, the returns from repeating data drop sharply and verbatim memorization worsens (privacy/copyright/generalization risk); fresh, non-repeated data is always more valuable",
+      "1 epoch is the mathematical optimum",
+      "To prevent catastrophic forgetting"
     ],
     a: 1,
-    explain: "对照经典 ML 的几百 epoch：范式差异源于数据/参数比。LLM 的「过拟合」主战场是数据重复与评测污染，而不是 epoch 数。这也是 data wall（高质量数据耗尽）成为真问题的原因。"
+    explain: "Contrast classical ML's hundreds of epochs: the paradigm difference stems from the data/parameter ratio. The main battleground for LLM \"overfitting\" is data repetition and evaluation contamination, not the epoch count. This is also why the data wall (exhaustion of high-quality data) has become a real problem."
   },
   {
-    q: "2026 年，一家医疗 AI 公司想要领域大模型，正确姿势是？",
+    q: "In 2026, a medical AI company wants a domain large model. What is the right posture?",
     opts: [
-      "从头预训练一个医疗专用模型",
-      "站在最新开源基座上做后训练：继续预训练注入领域语料 → SFT → RL；从头预训练几乎永远是资源浪费",
-      "只用 RAG，永远不训练",
-      "等更好的开源模型"
+      "Pretrain a medical-specific model from scratch",
+      "Do post-training on top of the latest open-source foundation: continued pretraining to inject domain corpora → SFT → RL; pretraining from scratch is almost always a waste of resources",
+      "Use only RAG, never train",
+      "Wait for a better open-source model"
     ],
     a: 1,
-    explain: "从头预训练是亿美元级游戏，且自训基座会被开源基座的迭代速度甩开——你的模型出炉那天就落后了。垂直价值沉淀在：领域数据集、后训练管线、评测体系（第 8/13 章主题）。"
+    explain: "Pretraining from scratch is a hundred-million-dollar game, and a self-trained foundation will be left behind by the iteration speed of open-source foundations—your model is already outdated the day it comes out. Vertical value accumulates in: the domain dataset, the post-training pipeline, and the evaluation system (the themes of Chapters 8/13)."
   }
 ];
 </script>

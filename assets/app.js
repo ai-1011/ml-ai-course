@@ -1,13 +1,13 @@
 /* ============================================================
-   ML/AI 课程 — 共享交互引擎
-   组件：① 视频卡片（点击播放，封面懒加载，不拖慢页面）
-        ② Quiz 引擎（即时反馈 + 详细解析 + localStorage 进度）
-        ③ 阅读进度条
-        ④ 第 1 章：线性回归梯度下降 Playground
+   ML/AI Course — Shared Interactive Engine
+   Components: 1. Video cards (click to play, lazy-loaded thumbnails, no page slowdown)
+              2. Quiz engine (instant feedback + detailed explanations + localStorage progress)
+              3. Reading progress bar
+              4. Chapter 1: Linear regression gradient descent playground
    ============================================================ */
 
-// ---------- ① 视频卡片：点击才加载（页面秒开） ----------
-// 播放优先级：本地备份 videos/{id}.mp4（防链接失效）→ YouTube 嵌入 → 外部跳转
+// ---------- 1. Video cards: load only on click (instant page load) ----------
+// Playback priority: local backup videos/{id}.mp4 (guards against dead links) -> YouTube embed -> external link
 function initVideoCards() {
   const pathPrefix = location.pathname.includes('/chapters/') ? '../' : '';
   document.querySelectorAll('.video-frame[data-yt]').forEach(frame => {
@@ -15,14 +15,14 @@ function initVideoCards() {
     const localSrc = `${pathPrefix}videos/${id}.mp4`;
     const img = document.createElement('img');
     img.loading = 'lazy';
-    img.alt = '视频封面';
+    img.alt = 'Video thumbnail';
     img.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
     const btn = document.createElement('div');
     btn.className = 'play-btn';
     frame.appendChild(img);
     frame.appendChild(btn);
     function playYouTube() {
-      // file:// 协议没有 referer，YouTube 嵌入会报 Error 153 —— 直接跳转外部观看
+      // The file:// protocol sends no referer, so the YouTube embed throws Error 153 -- open externally instead
       if (location.protocol === 'file:') {
         window.open(`https://www.youtube.com/watch?v=${id}`, '_blank');
         return;
@@ -46,29 +46,29 @@ function initVideoCards() {
       frame.style.cursor = 'default';
     }
     frame.addEventListener('click', async () => {
-      // 探测本地备份是否存在（HEAD 请求，file:// 下 fetch 会抛错则走 YouTube）
+      // Probe whether a local backup exists (HEAD request; under file:// fetch throws, so fall back to YouTube)
       try {
         const res = await fetch(localSrc, { method: 'HEAD' });
         if (res.ok) { playLocal(); return; }
-      } catch (e) { /* 无本地备份或 file:// 协议 */ }
+      } catch (e) { /* no local backup, or file:// protocol */ }
       playYouTube();
     });
-    // 兜底：嵌入万一失败，可直接跳 YouTube
+    // Fallback: if the embed ever fails, link straight to YouTube
     const meta = frame.parentElement.querySelector('.v-author');
     if (meta) {
       const ext = document.createElement('a');
       ext.href = `https://www.youtube.com/watch?v=${id}`;
       ext.target = '_blank';
       ext.rel = 'noopener';
-      ext.textContent = '在 YouTube 打开 ↗';
+      ext.textContent = 'Open on YouTube ↗';
       ext.style.marginLeft = '12px';
       meta.appendChild(ext);
     }
   });
 }
 
-// ---------- ② Quiz 引擎 ----------
-// 用法：<div class="quiz" data-quiz-id="ch1"></div> + window.QUIZ_DATA = [...]
+// ---------- 2. Quiz engine ----------
+// Usage: <div class="quiz" data-quiz-id="ch1"></div> + window.QUIZ_DATA = [...]
 function initQuiz() {
   const root = document.querySelector('.quiz[data-quiz-id]');
   if (!root || !window.QUIZ_DATA) return;
@@ -79,11 +79,11 @@ function initQuiz() {
 
   const data = window.QUIZ_DATA;
   root.innerHTML = `
-    <h4>章节测验</h4>
+    <h4>Chapter Quiz</h4>
     <div class="quiz-progress"></div>
     <div class="quiz-body"></div>
     <div class="quiz-score"></div>
-    <div class="pg-controls quiz-reset"><button class="secondary">重做测验</button></div>`;
+    <div class="pg-controls quiz-reset"><button class="secondary">Retake Quiz</button></div>`;
   const body = root.querySelector('.quiz-body');
   const progressEl = root.querySelector('.quiz-progress');
   const scoreEl = root.querySelector('.quiz-score');
@@ -99,7 +99,7 @@ function initQuiz() {
       qDiv.appendChild(qText);
       const explain = document.createElement('div');
       explain.className = 'quiz-explain';
-      explain.innerHTML = `<b>解析：</b>${q.explain}`;
+      explain.innerHTML = `<b>Explanation: </b>${q.explain}`;
       const answered = answers[qi] !== undefined;
       q.opts.forEach((opt, oi) => {
         const btn = document.createElement('button');
@@ -125,20 +125,20 @@ function initQuiz() {
       body.appendChild(qDiv);
     });
     const done = Object.keys(answers).length;
-    progressEl.textContent = `已完成 ${done} / ${data.length} 题（进度自动保存）`;
+    progressEl.textContent = `Completed ${done} / ${data.length} questions (progress saved automatically)`;
     if (done === data.length) {
       const correct = data.filter((q, qi) => answers[qi] === q.a).length;
       scoreEl.classList.add('show');
       const pct = Math.round((correct / data.length) * 100);
-      let verdict = pct === 100 ? '🏆 满分！可以进入下一章了。'
-        : pct >= 70 ? '👍 不错！建议回看做错的题的解析。'
-        : '📖 建议重读本章相关小节后重做测验。';
-      scoreEl.innerHTML = `得分：${correct} / ${data.length}（${pct}%）　${verdict}`;
+      let verdict = pct === 100 ? '🏆 Perfect score! You are ready for the next chapter.'
+        : pct >= 70 ? '👍 Nice work! Review the explanations for the questions you missed.'
+        : '📖 We recommend rereading the relevant sections of this chapter before retaking the quiz.';
+      scoreEl.innerHTML = `Score: ${correct} / ${data.length} (${pct}%) &nbsp; ${verdict}`;
     } else {
       scoreEl.classList.remove('show');
     }
   }
-  // 错题本摘要：进度页（progress.html）读取这份元数据
+  // Wrong-answer summary: the progress page (progress.html) reads this metadata
   function saveMeta() {
     let correct = 0;
     const wrong = [];
@@ -164,7 +164,7 @@ function initQuiz() {
   if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([body]);
 }
 
-// ---------- ③ 阅读进度条 ----------
+// ---------- 3. Reading progress bar ----------
 function initReadProgress() {
   const bar = document.getElementById('read-progress');
   if (!bar) return;
@@ -175,8 +175,8 @@ function initReadProgress() {
   }, { passive: true });
 }
 
-// ---------- ④ 线性回归 Playground（第 1 章） ----------
-// 点击画布加数据点；梯度下降实时拟合 y = wx + b；右侧画损失曲线
+// ---------- 4. Linear regression playground (Chapter 1) ----------
+// Click the canvas to add data points; gradient descent fits y = wx + b in real time; the loss curve is drawn on the right
 function initRegressionPlayground() {
   const canvas = document.getElementById('pg-regression');
   if (!canvas) return;
@@ -195,10 +195,10 @@ function initRegressionPlayground() {
   let dim = sizeCanvas(canvas);
   let ldim = sizeCanvas(lossCanvas);
 
-  // 数据点存储在 [0,1]^2 归一化坐标系（x 向右，y 向上）
+  // Data points are stored in the normalized [0,1]^2 coordinate system (x rightward, y upward)
   let points = [];
-  let w = 0, b = 0.5;        // 模型参数
-  let lr = 0.5;              // 学习率
+  let w = 0, b = 0.5;        // model parameters
+  let lr = 0.5;              // learning rate
   let running = false;
   let epoch = 0;
   let lossHistory = [];
@@ -246,20 +246,20 @@ function initRegressionPlayground() {
     if (lossHistory.length > 400) lossHistory.shift();
   }
 
-  // 坐标转换：归一化 -> 像素（y 翻转）
+  // Coordinate transform: normalized -> pixels (y flipped)
   const px = v => v * dim.w;
   const py = v => (1 - v) * dim.h;
 
   function drawMain() {
     ctx.clearRect(0, 0, dim.w, dim.h);
-    // 网格
+    // grid
     ctx.strokeStyle = 'rgba(255,255,255,0.05)';
     ctx.lineWidth = 1;
     for (let i = 1; i < 10; i++) {
       ctx.beginPath(); ctx.moveTo(px(i / 10), 0); ctx.lineTo(px(i / 10), dim.h); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, py(i / 10)); ctx.lineTo(dim.w, py(i / 10)); ctx.stroke();
     }
-    // 残差线（点到拟合线的竖直距离 = 该点的误差）
+    // Residual lines (vertical distance from a point to the fit line = that point's error)
     ctx.strokeStyle = 'rgba(248,113,113,0.35)';
     for (const p of points) {
       ctx.beginPath();
@@ -267,14 +267,14 @@ function initRegressionPlayground() {
       ctx.lineTo(px(p.x), py(predict(p.x)));
       ctx.stroke();
     }
-    // 拟合直线
+    // fit line
     ctx.strokeStyle = '#5b8cff';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(px(0), py(predict(0)));
     ctx.lineTo(px(1), py(predict(1)));
     ctx.stroke();
-    // 数据点
+    // data points
     for (const p of points) {
       ctx.beginPath();
       ctx.arc(px(p.x), py(p.y), 5, 0, Math.PI * 2);
@@ -285,7 +285,7 @@ function initRegressionPlayground() {
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.font = '15px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('👆 点击此处添加数据点，或选择下方预设数据集', dim.w / 2, dim.h / 2);
+      ctx.fillText('👆 Click here to add data points, or pick a preset dataset below', dim.w / 2, dim.h / 2);
     }
   }
 
@@ -294,7 +294,7 @@ function initRegressionPlayground() {
     lctx.fillStyle = 'rgba(255,255,255,0.4)';
     lctx.font = '12px sans-serif';
     lctx.textAlign = 'left';
-    lctx.fillText('损失 MSE（随迭代下降）', 10, 16);
+    lctx.fillText('Loss MSE (decreasing over iterations)', 10, 16);
     if (lossHistory.length < 2) return;
     const maxL = Math.max(...lossHistory, 1e-9);
     lctx.strokeStyle = '#fbbf24';
@@ -328,7 +328,7 @@ function initRegressionPlayground() {
 
   document.getElementById('pg-run').addEventListener('click', function () {
     running = !running;
-    this.textContent = running ? '⏸ 暂停' : '▶ 开始训练';
+    this.textContent = running ? '⏸ Pause' : '▶ Start Training';
   });
   document.getElementById('pg-step').addEventListener('click', () => step());
   document.getElementById('pg-reset').addEventListener('click', () => {
@@ -338,7 +338,7 @@ function initRegressionPlayground() {
     points = []; w = 0; b = 0.5; epoch = 0; lossHistory = [];
   });
   document.getElementById('pg-lr').addEventListener('input', function () {
-    lr = Math.pow(10, +this.value);   // 滑块是 log 刻度：10^-3 ~ 10^0.5
+    lr = Math.pow(10, +this.value);   // the slider uses a log scale: 10^-3 ~ 10^0.5
     document.getElementById('pg-lr-val').textContent = lr.toFixed(3);
   });
   document.getElementById('pg-mode').addEventListener('change', function () { mode = this.value; });
@@ -354,13 +354,13 @@ function initRegressionPlayground() {
   frame();
 }
 
-// ---------- ⑤ 首页 Hero：token 流动画（next-token prediction 的视觉隐喻） ----------
+// ---------- 5. Home hero: token-stream animation (a visual metaphor for next-token prediction) ----------
 function initTokenStream() {
   const el = document.getElementById('token-stream');
   if (!el) return;
   const seq = [
-    ['p(下一个token)', false], ['=', false], ['"学习"', true], ['0.42', null],
-    ['"理解"', true], ['0.27', null], ['"构建"', true], ['0.18', null], ['…', false],
+    ['p(next token)', false], ['=', false], ['"learn"', true], ['0.42', null],
+    ['"understand"', true], ['0.27', null], ['"build"', true], ['0.18', null], ['…', false],
   ];
   let i = 0;
   function next() {
@@ -386,7 +386,7 @@ function initTokenStream() {
   setTimeout(next, 900);
 }
 
-// ---------- ⑥ 首页：章节测验进度（读各章 quiz 的 localStorage） ----------
+// ---------- 6. Home: chapter quiz progress (reads each chapter's quiz localStorage) ----------
 function initIndexProgress() {
   const TOTALS = { ch0: 6, ch1: 8, ch2: 8, ch3: 8, ch4: 8, ch5: 8, ch6: 10, ch7: 9, ch8: 9, ch9: 9, ch10: 9, ch11: 13, ch12: 9, ch13: 8 };
   document.querySelectorAll('a.chapter-card').forEach(card => {
@@ -401,7 +401,7 @@ function initIndexProgress() {
     const total = TOTALS[id];
     const el = document.createElement('div');
     el.className = 'ch-progress' + (done >= total ? ' full' : '');
-    el.textContent = done >= total ? `✓ 测验完成 ${done}/${total}` : `✏️ 测验进度 ${done}/${total}`;
+    el.textContent = done >= total ? `✓ Quiz complete ${done}/${total}` : `✏️ Quiz progress ${done}/${total}`;
     card.children[1]?.appendChild(el);
   });
 }

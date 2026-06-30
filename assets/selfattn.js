@@ -1,23 +1,24 @@
 /* ============================================================
-   第 6 章 — 自注意力步进计算器
-   5 个 token，d=4 的玩具维度，真实计算 Q/K/V：
-   阶段① QKᵀ 原始分数 → ② ÷√d 缩放 → ③ 因果掩码
-   → ④ softmax → ⑤ 输出 = 权重 × V
-   步进按钮逐阶段推进，矩阵渲染为数值热图。
+   Chapter 6 — Self-Attention Step Calculator
+   5 tokens, a toy dimension of d=4, computing Q/K/V for real:
+   Stage 1 QKᵀ raw scores -> 2 ÷√d scaling -> 3 causal mask
+   -> 4 softmax -> 5 output = weights × V
+   The step buttons advance one stage at a time; each matrix is
+   rendered as a numeric heatmap.
    ============================================================ */
 
 function initSelfAttnLab() {
   const root = document.getElementById('sa-lab');
   if (!root) return;
 
-  const TOKENS = ['猫', '坐', '在', '垫子', '上'];
+  const TOKENS = ['cat', 'sat', 'on', 'the', 'mat'];
   const N = TOKENS.length, D = 4;
 
-  // 确定性伪随机（LCG）——每次刷新结果一致，便于对照讲解
+  // Deterministic pseudo-random (LCG) — identical results on every refresh, handy for walking through the explanation
   let seed = 42;
   const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296 - 0.5;
 
-  // 玩具 embedding 与投影矩阵
+  // Toy embeddings and projection matrices
   const E = Array.from({ length: N }, () => Array.from({ length: D }, () => rand() * 2));
   const Wq = Array.from({ length: D }, () => Array.from({ length: D }, () => rand()));
   const Wk = Array.from({ length: D }, () => Array.from({ length: D }, () => rand()));
@@ -26,7 +27,7 @@ function initSelfAttnLab() {
   const matmul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
   const Q = matmul(E, Wq), K = matmul(E, Wk), V = matmul(E, Wv);
 
-  // 阶段计算
+  // Stage-by-stage computation
   const raw = Q.map(q => K.map(k => q.reduce((s, v, i) => s + v * k[i], 0)));        // QKᵀ
   const scaled = raw.map(r => r.map(v => v / Math.sqrt(D)));                          // ÷√d
   const masked = scaled.map((r, i) => r.map((v, j) => j > i ? -Infinity : v));        // causal
@@ -48,31 +49,31 @@ function initSelfAttnLab() {
   const outNoMask = matmul(softNoMask, V);
 
   const STAGES = [
-    { key: 'raw',    title: '① 原始分数 S = QKᵀ',
-      desc: '每个 query 和每个 key 做点积——「我和你有多相关」。注意数值范围很野（±3 以上都有），维度越大会越野。',
+    { key: 'raw',    title: '1. Raw scores S = QKᵀ',
+      desc: 'Each query dots with each key — "how relevant am I to you?". Notice how wild the range is (well past ±3); it grows wilder as the dimension increases.',
       data: () => raw, fmt: v => v.toFixed(2), sym: true },
-    { key: 'scaled', title: '② 缩放 S/√d',
-      desc: 'd=4，除以 √4=2。点积的方差随维度 d 线性增长，不缩放的话 softmax 会饱和成 one-hot，梯度归零（√d 的由来，见正文推导）。',
+    { key: 'scaled', title: '2. Scaling S/√d',
+      desc: 'd=4, so divide by √4=2. The variance of the dot product grows linearly with the dimension d; without scaling, softmax saturates into a one-hot and the gradient vanishes (this is where the √d comes from — see the derivation in the text).',
       data: () => scaled, fmt: v => v.toFixed(2), sym: true },
-    { key: 'masked', title: '③ 因果掩码（GPT 的关键）',
-      desc: '把「未来」位置设为 −∞：生成「在」时不许偷看「垫子」。这一步使训练时全句可并行、而每个位置只依赖过去——语言模型的根基。',
+    { key: 'masked', title: '3. Causal mask (the key to GPT)',
+      desc: 'Set every "future" position to −∞: when generating "on" you must not peek at "the". This is what lets the whole sentence train in parallel while each position depends only on the past — the foundation of language models.',
       data: () => useMask ? masked : scaled, fmt: v => v === -Infinity ? '−∞' : v.toFixed(2), sym: true },
-    { key: 'soft',   title: '④ 注意力权重 α = softmax(每行)',
-      desc: '每行变成和为 1 的概率分布（第 2、5 章的 softmax 第三次登场）。被掩码的位置权重恰好为 0。',
+    { key: 'soft',   title: '4. Attention weights α = softmax(each row)',
+      desc: 'Each row becomes a probability distribution summing to 1 (softmax\'s third appearance, after Chapters 2 and 5). Masked positions get a weight of exactly 0.',
       data: () => useMask ? soft : softNoMask, fmt: v => v.toFixed(2), sym: false },
-    { key: 'out',    title: '⑤ 输出 = αV：信息的加权搬运',
-      desc: '每个 token 的新表示 = 按注意力权重混合所有（可见）token 的 value。「垫子」的输出里已经混入了「猫」「坐」的信息——上下文化完成。列=输出向量的 4 个维度。',
+    { key: 'out',    title: '5. Output = αV: the weighted transport of information',
+      desc: 'Each token\'s new representation = a blend of the values of all (visible) tokens, weighted by attention. The output for "mat" already mixes in information from "cat" and "sat" — contextualization complete. Columns = the 4 dimensions of the output vector.',
       data: () => useMask ? out : outNoMask, fmt: v => v.toFixed(2), sym: true, isOutput: true },
   ];
   let stage = 0;
 
   root.innerHTML = `
     <div class="sa-toolbar">
-      <button id="sa-prev" class="secondary">◀ 上一步</button>
+      <button id="sa-prev" class="secondary">◀ Prev</button>
       <span id="sa-stage-num"></span>
-      <button id="sa-next">下一步 ▶</button>
+      <button id="sa-next">Next ▶</button>
       <label style="margin-left:auto;font-family:var(--font-mono);font-size:12px;color:var(--paper-dim);display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="sa-mask" checked> 因果掩码
+        <input type="checkbox" id="sa-mask" checked> Causal mask
       </label>
     </div>
     <div class="sa-title" id="sa-title"></div>

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 13 章 · 实战：垂直场景的小模型后训练 — 潜空间实验室</title>
+<title>Chapter 13 · In Practice: Post-Training a Small Model for a Vertical Use Case — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -14,68 +14,69 @@
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="../progress.html">~/学习进度</a>
-  <a href="../index.html">~/课程主页</a>
+  <a href="../zh/chapters/13-finetune-in-practice.html" class="lang-switch">中文</a>
+  <a href="../progress.html">~/progress</a>
+  <a href="../index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">chapter 13 / capstone · 全课程收官实战 · 预计实操时间 1-2 个周末</p>
-  <h1>实战收官<br>让小模型学会画<em>像素画</em></h1>
+  <p class="subtitle" style="margin-top:48px">chapter 13 / capstone · the course's final hands-on project · estimated build time 1-2 weekends</p>
+  <h1>The Capstone<br>Teaching a Small Model to Draw <em>Pixel Art</em></h1>
 
   <div class="audio-card bbox">
     <span class="a-icon">🎙️</span>
     <div>
-      <div class="a-label">AUDIO // 本章语音导读</div>
+      <div class="a-label">AUDIO // Spoken guide to this chapter</div>
       <audio controls preload="none" src="../audio/13-intro.m4a"></audio>
     </div>
   </div>
 
-  <p class="lead">这一章没有新理论——它把前面 13 章的知识拧成一个<strong>可以在你自己的 Mac 上跑通的端到端项目</strong>：用 LoRA+SFT 让一个 4B-9B 的开源小模型，稳定输出结构化的像素画 JSON。每一步标注了它回收的章节。做完它，你就完成了从「学过」到「做过」的跨越。</p>
+  <p class="lead">This chapter has no new theory—it twists the knowledge of the previous 13 chapters into a single <strong>end-to-end project you can actually run on your own Mac</strong>: use LoRA+SFT to make a 4B-9B open-source small model reliably emit structured pixel-art JSON. Every step is tagged with the chapter it draws on. Finish it and you complete the leap from "having studied" to "having done."</p>
 
   <div class="toc">
-    <div class="toc-title">项目路线图（八步）</div>
+    <div class="toc-title">Project roadmap (eight steps)</div>
     <ol>
-      <li><a href="#sec1">任务定义与 Schema 设计</a></li>
-      <li><a href="#sec2">交互实验室：校验器本器</a></li>
-      <li><a href="#sec3">评测先行：eval.py 与 0/12 基线</a></li>
-      <li><a href="#sec4">数据集工程：合成 + 过滤管线</a></li>
-      <li><a href="#sec5">基座选型：一场对照实验</a></li>
-      <li><a href="#sec6">训练：LoRA 验证 → 过夜全量</a></li>
-      <li><a href="#sec7">失败案例分析与数据迭代</a></li>
-      <li><a href="#sec8">部署、成本核算与 Agent 化</a></li>
-      <li><a href="#sec9">毕业测验</a></li>
+      <li><a href="#sec1">Task definition and schema design</a></li>
+      <li><a href="#sec2">Interactive lab: the validator itself</a></li>
+      <li><a href="#sec3">Evaluation first: eval.py and the 0/12 baseline</a></li>
+      <li><a href="#sec4">Dataset engineering: synthesis + filtering pipeline</a></li>
+      <li><a href="#sec5">Choosing a base model: a controlled experiment</a></li>
+      <li><a href="#sec6">Training: LoRA validation → overnight full run</a></li>
+      <li><a href="#sec7">Failure-case analysis and data iteration</a></li>
+      <li><a href="#sec8">Deployment, cost accounting, and Agent-ification</a></li>
+      <li><a href="#sec9">Graduation quiz</a></li>
     </ol>
   </div>
 
-  <h2 id="sec1">第一步：任务定义与 Schema 设计</h2>
-  <p>回收第 11 章任务设计学的第一条：<strong>收窄任务面</strong>。不做「AI 画图」，做「生成符合此 schema 的 JSON」：</p>
+  <h2 id="sec1">Step one: task definition and schema design</h2>
+  <p>Drawing on the first rule of task-design from Chapter 11: <strong>narrow the task surface</strong>. Don't build "AI draws pictures"; build "generate JSON conforming to this schema":</p>
   <span class="code-label">schema · pixel_art_v1</span>
   <pre><code>{
-  "size": 8 | 16 | 32,                  // 画布边长
-  "palette": ["#RRGGBB", ...],          // 2-16 个十六进制颜色
-  "pixels": [[int, ...], ...]           // size×size 矩阵，值为 palette 索引
+  "size": 8 | 16 | 32,                  // canvas side length
+  "palette": ["#RRGGBB", ...],          // 2-16 hexadecimal colors
+  "pixels": [[int, ...], ...]           // size×size matrix, values are palette indices
 }</code></pre>
-  <p>这个表示选择本身就是项目一半的成功（第 8 章论证过 vs 扩散模型）：<strong>每条规则都可程序化判定</strong>——JSON 可解析、字段齐全、hex 合法、矩阵矩形、索引不越界。于是同一个 <code>validate()</code> 函数通吃三件事：<strong>评测打分、训练数据过滤、（进阶）RLVR 奖励</strong>（第 8 章监督信号进化轴的终点站）。可验证性不是运气，是设计出来的。</p>
+  <p>This representational choice alone is half the project's success (Chapter 8 argued this vs. diffusion models): <strong>every rule is programmatically decidable</strong>—the JSON parses, fields are complete, hex is valid, the matrix is rectangular, indices stay in bounds. So one and the same <code>validate()</code> function handles three jobs: <strong>scoring the evaluation, filtering the training data, and (advanced) supplying the RLVR reward</strong> (the terminus of Chapter 8's evolution axis of supervision signals). Verifiability isn't luck—it's designed in.</p>
 
-  <h2 id="sec2">交互实验室：校验器本器</h2>
-  <p>下面就是这个校验器的网页版。<strong>必做实验：① 依次点三个错误样例</strong>——调色板越界（模型「想用」没声明的颜色）、行长不齐（长序列数错数，token 化的诅咒，第 7 章）、非法色值（把自然语言色名当 hex）——这三类就是真实训练前小模型最常犯的错；<strong>② 直接在文本框里改 JSON</strong>，看校验逐条变红变绿、画布实时重绘（非法格子亮红色）。</p>
+  <h2 id="sec2">Interactive lab: the validator itself</h2>
+  <p>Below is the web version of this validator. <strong>Required experiment: ① click the three error examples in turn</strong>—palette out of bounds (the model "wants to use" a color it never declared), uneven row length (miscounting a long sequence, the curse of tokenization, Chapter 7), and an illegal color value (treating a natural-language color name as hex)—these three are exactly the mistakes a small model makes most often before real training; <strong>② edit the JSON directly in the text box</strong> and watch the checks turn red and green line by line as the canvas re-renders in real time (illegal cells flash bright red).</p>
 
   <div class="playground bbox">
     <h4>pixel_art.validate_and_render(json)</h4>
-    <p class="pg-hint">左边可以随意编辑 · 右边即时渲染 + 逐条校验 · 注意 PASS/FAIL 同时驱动评测/清洗/奖励三件事</p>
+    <p class="pg-hint">Edit freely on the left · instant render + line-by-line validation on the right · note that PASS/FAIL simultaneously drives evaluation/cleaning/reward, all three</p>
     <div id="pj-lab"></div>
   </div>
 
-  <h2 id="sec3">第二步：评测先行——eval.py 与 0/12 基线</h2>
-  <p>第 8 章方法论第一条：<strong>训练之前先有评测</strong>。12 个分层用例（4 易：单色块；4 中：指定物体+配色；4 难：风格约束+尺寸 32），每例跑 <code>validate()</code> + 任务断言：</p>
-  <span class="code-label">python · eval.py（核心逻辑，与上面实验室的 JS 校验器逐条对应）</span>
+  <h2 id="sec3">Step two: evaluation first—eval.py and the 0/12 baseline</h2>
+  <p>The first rule of Chapter 8's methodology: <strong>have an evaluation before you train</strong>. Twelve stratified cases (4 easy: single color blocks; 4 medium: specified object + color scheme; 4 hard: style constraint + size 32), each running <code>validate()</code> + a task assertion:</p>
+  <span class="code-label">python · eval.py (core logic, corresponding line-by-line to the JS validator in the lab above)</span>
   <pre><code>import json, re, sys
 from mlx_lm import load, generate
 
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 
 def validate(text: str) -> tuple[bool, str]:
-    try: d = json.loads(extract_json(text))           # 模型可能裹 markdown，先抽取
+    try: d = json.loads(extract_json(text))           # the model may wrap it in markdown, so extract first
     except Exception as e: return False, f'parse: {e}'
     if not all(k in d for k in ('size','palette','pixels')): return False, 'missing fields'
     if not (2 <= len(d['palette']) <= 16 and all(HEX.match(c) for c in d['palette'])):
@@ -85,7 +86,7 @@ def validate(text: str) -> tuple[bool, str]:
     if any(not (0 <= v < len(d['palette'])) for r in px for v in r): return False, 'index OOB'
     return True, 'ok'
 
-model, tok = load(sys.argv[1])                         # 基座或 adapter 路径
+model, tok = load(sys.argv[1])                         # base or adapter path
 cases = [json.loads(l) for l in open('eval_cases.jsonl')]
 passed = 0
 for c in cases:
@@ -94,177 +95,177 @@ for c in cases:
     print(('✓' if ok else '✗'), c['id'], why)
     passed += ok
 print(f'{passed}/{len(cases)} pass')</code></pre>
-  <p>跑基座模型（如 Qwen3-4B-Instruct）的预期结果：<strong>0/12 到 2/12</strong>——它会输出大致像样但行长不齐、索引越界的 JSON（实验室里的错误②③）。这个数字就是一切后续工作的参照系。</p>
+  <p>The expected result of running the base model (e.g., Qwen3-4B-Instruct): <strong>0/12 to 2/12</strong>—it produces roughly plausible JSON, but with uneven row lengths and out-of-bounds indices (errors ②③ from the lab). This number is the frame of reference for all the work that follows.</p>
 
-  <h2 id="sec4">第三步：数据集工程——合成 + 过滤管线</h2>
-  <p>目标 3000-5000 条「指令 → 标准 JSON」（MLX 社区经验的甜点区间）。管线（第 7 章 FineWeb 思想的微缩版）：</p>
+  <h2 id="sec4">Step three: dataset engineering—synthesis + filtering pipeline</h2>
+  <p>Target: 3000-5000 "instruction → standard JSON" pairs (the sweet spot from MLX community experience). The pipeline (a miniature of Chapter 7's FineWeb philosophy):</p>
   <ol>
-    <li><strong>种子</strong>：手工精写 30-50 条覆盖全部难度档（第 8 章 LIMA：质量>数量，种子定调）。</li>
-    <li><strong>程序化生成一半数据</strong>：像素画的妙处——<strong>可以反向生成</strong>：程序随机组合「物体模板×调色板×尺寸」画出合法 JSON，再让强模型为它写自然语言指令（「画一只戴帽子的青蛙，复古绿色调」）。指令是生成的，<strong>答案是构造的、天然 100% 合规</strong>。</li>
-    <li><strong>强模型合成另一半</strong>：旗舰模型按种子风格批量产「指令+JSON」对，<strong>每条过 validate()，不合规直接丢弃</strong>——校验器在这里第二次上岗。</li>
-    <li><strong>多样性审计</strong>：按物体类别/配色风格/尺寸分桶统计，缺哪类补哪类（防数据集偏科→模型偏科）。</li>
+    <li><strong>Seed</strong>: hand-craft 30-50 examples covering the full difficulty range (Chapter 8's LIMA: quality > quantity, the seed sets the tone).</li>
+    <li><strong>Programmatically generate half the data</strong>: the beauty of pixel art—<strong>you can generate it in reverse</strong>: a program randomly combines "object template × palette × size" to draw legal JSON, then has a strong model write a natural-language instruction for it ("draw a frog wearing a hat, retro green palette"). The instruction is generated, <strong>the answer is constructed and inherently 100% compliant</strong>.</li>
+    <li><strong>Synthesize the other half with a strong model</strong>: a flagship model batch-produces "instruction + JSON" pairs in the seed style, <strong>each passing through validate(); anything non-compliant is discarded outright</strong>—the validator reports for duty a second time here.</li>
+    <li><strong>Diversity audit</strong>: bucket and count by object category / color style / size, then fill in whichever category is missing (preventing a lopsided dataset → a lopsided model).</li>
   </ol>
-  <p>格式为 chat JSONL（第 8 章 template+loss mask），13M token 量级。</p>
+  <p>The format is chat JSONL (Chapter 8's template + loss mask), on the order of 13M tokens.</p>
 
-  <h2 id="sec5">第四步：基座选型——一场对照实验</h2>
-  <p>候选：4B dense / 8B dense / 同级混合架构（线性注意力系）/ 小 MoE。直接给第 7 章讲过的真实结论与方法：</p>
+  <h2 id="sec5">Step four: choosing a base model—a controlled experiment</h2>
+  <p>Candidates: 4B dense / 8B dense / a same-tier hybrid architecture (linear-attention family) / a small MoE. Here are the real conclusions and the method straight from Chapter 7:</p>
   <ul>
-    <li><strong>对照实验</strong>（一次只动一个变量）：同机、同数据子集（500 条）、同 LoRA 配置，各训 100 步记录吞吐与显存——曾有真实案例测得 <strong>dense 比 delta-net 系混合架构快 15 倍、省 3/4 内存</strong>，根因 100% 是 mlx-lm 对新算子的实现成熟度。<strong>30 分钟的对照实验，避免一整夜的白跑。</strong></li>
-    <li><strong>MoE 出局的理由</strong>（第 7 章细账）：统一内存里塞全部 experts 的代价 + 小数据微调路由易失衡 + 框架支持参差。</li>
-    <li><strong>结论：4B dense 起步</strong>——先用最小可行模型把闭环跑通（管线的正确性与模型大小无关），质量不够再上 8B/9B。</li>
+    <li><strong>Controlled experiment</strong> (change one variable at a time): same machine, same data subset (500 examples), same LoRA config, train each for 100 steps and record throughput and memory—a real case once measured <strong>dense being 15× faster and using 3/4 less memory than a delta-net-family hybrid architecture</strong>, the root cause being 100% the implementation maturity of mlx-lm for the newer operators. <strong>A 30-minute controlled experiment avoids a whole wasted night.</strong></li>
+    <li><strong>Why MoE is out</strong> (the detailed account in Chapter 7): the cost of stuffing all the experts into unified memory + the router easily becoming imbalanced when fine-tuning on small data + uneven framework support.</li>
+    <li><strong>Conclusion: start with 4B dense</strong>—first get the loop running with the smallest viable model (the correctness of the pipeline is independent of model size); if quality isn't enough, step up to 8B/9B.</li>
   </ul>
 
-  <h2 id="sec6">第五步：训练——LoRA 验证 → 过夜全量</h2>
-  <span class="code-label">shell · 两段式训练计划</span>
-  <pre><code># —— 阶段A：LoRA 管线验证（约 20 分钟，第 8 章计算器算过显存账） ——
+  <h2 id="sec6">Step five: training—LoRA validation → overnight full run</h2>
+  <span class="code-label">shell · two-stage training plan</span>
+  <pre><code># —— Stage A: LoRA pipeline validation (about 20 minutes, the Chapter 8 calculator did the memory math) ——
 python -m mlx_lm lora --model Qwen/Qwen3-4B-Instruct \
   --train --data ./data --iters 600 --batch-size 4 \
-  --num-layers 16 --learning-rate 1e-5            # 600步≈3 epoch（小子集）
-python eval.py ./adapters                          # 期望：0/12 → 6-9/12，loss 平滑下降
-# 这一步回答的问题是「管线对不对」，不是「质量好不好」
+  --num-layers 16 --learning-rate 1e-5            # 600 steps ≈ 3 epochs (small subset)
+python eval.py ./adapters                          # expect: 0/12 → 6-9/12, loss decreasing smoothly
+# the question this step answers is "is the pipeline right", not "is the quality good"
 
-# —— 阶段B：全量数据过夜跑（约 13M token，8B 每 epoch 3-4 小时 / 4B 减半） ——
+# —— Stage B: full data, overnight run (about 13M tokens, 8B is 3-4 hours per epoch / 4B is half that) ——
 python -m mlx_lm lora --model Qwen/Qwen3-8B-Instruct \
   --train --data ./data_full --iters 2400 --batch-size 4 \
   --num-layers 32 --learning-rate 1e-5 \
-  --steps-per-eval 200 --val-batches 25            # 睡前启动，醒来看 val loss 曲线</code></pre>
-  <p>节奏就是第 8 章说的：<strong>白天建数据和评测，晚上跑训练，早上看分数</strong>。值得盯的三个信号：val loss 跟 train loss 同降（不过拟合，第 1 章）、生成样例的行长错误率（最顽固的错误类型）、以及 loss 降但评测不动的情况（说明错不在拟合在数据——进下一步）。</p>
+  --steps-per-eval 200 --val-batches 25            # start before bed, check the val loss curve when you wake</code></pre>
+  <p>The rhythm is exactly what Chapter 8 described: <strong>build data and evaluations by day, run training at night, check scores in the morning</strong>. Three signals worth watching: val loss falling together with train loss (no overfitting, Chapter 1), the row-length error rate of the generated samples (the most stubborn error type), and the situation where loss falls but the evaluation doesn't budge (which means the problem isn't fitting, it's the data—proceed to the next step).</p>
 
-  <h2 id="sec7">第六步：失败案例分析与数据迭代</h2>
-  <p>假设过夜后 <strong>9/12</strong>。错的 3 个不是噪声，是<strong>下一轮数据工程的工单</strong>（第 8 章对照实验纪律）：</p>
+  <h2 id="sec7">Step six: failure-case analysis and data iteration</h2>
+  <p>Suppose after the overnight run you're at <strong>9/12</strong>. The 3 you got wrong aren't noise, they're <strong>the work orders for the next round of data engineering</strong> (Chapter 8's controlled-experiment discipline):</p>
   <table>
-    <tr><th>失败案例</th><th>诊断</th><th>对策</th></tr>
-    <tr><td>32×32 大图行长出错</td><td>长序列计数退化（数据里 32 尺寸样本只占 8%）</td><td>定向补 500 条 32×32 样本</td></tr>
-    <tr><td>「复古配色」风格漂移</td><td>风格词→调色板的映射数据稀疏</td><td>程序化生成时把风格词显式枚举进指令模板</td></tr>
-    <tr><td>偶发 markdown 包裹 JSON</td><td>SFT 数据全是裸 JSON，但 system prompt 没禁止</td><td>数据侧统一+system 明确「只输出 JSON」双保险</td></tr>
+    <tr><th>Failure case</th><th>Diagnosis</th><th>Countermeasure</th></tr>
+    <tr><td>Row length errors on 32×32 large images</td><td>long-sequence counting degrades (size-32 samples are only 8% of the data)</td><td>targeted top-up of 500 32×32 samples</td></tr>
+    <tr><td>"Retro palette" style drift</td><td>sparse data mapping style words → palettes</td><td>explicitly enumerate style words into the instruction template during programmatic generation</td></tr>
+    <tr><td>Occasional markdown-wrapped JSON</td><td>the SFT data is all bare JSON, but the system prompt didn't forbid it</td><td>unify on the data side + a system prompt explicitly stating "output JSON only"—a double safeguard</td></tr>
   </table>
-  <p>两到三轮「评测→归因→补数据→重训」后稳定在 11-12/12，<strong>这套循环本身（数据集+评测+管线）就是你沉淀下来的资产</strong>——模型只是它的当前输出（第 7/8 章的判断在此闭环）。</p>
+  <p>After two or three rounds of "evaluate → attribute → top up data → retrain" it stabilizes at 11-12/12, and <strong>this loop itself (dataset + evaluation + pipeline) is the asset you've accumulated</strong>—the model is merely its current output (the judgment of Chapters 7/8 closes the loop here).</p>
 
-  <h2 id="sec8">第七步：部署、成本核算与 Agent 化</h2>
+  <h2 id="sec8">Step seven: deployment, cost accounting, and Agent-ification</h2>
   <ul>
-    <li><strong>部署</strong>：<code>mlx_lm fuse</code> 合并 adapter → 4bit 量化（第 9 章：4bit 是悬崖前最后一站，对格式化输出任务几乎无损）→ 本地 OpenAI 兼容服务（<code>mlx_lm server</code>）。8B-int4 ≈ 4.5GB，一台 Mac mini 即可服务。</li>
-    <li><strong>成本核算</strong>（第 9 章估算器的实测版）：按单次生成 2.4K 入/0.7K 出，自托管边际成本约为 flash API 的 1/5-1/10、旗舰 API 的 1/200——在「remix 率 1/100」的漏斗下，10 万 DAU 的月生成成本从旗舰的数千美元压到两位数量级。<strong>更重要的是质变：成本低到可以把生成做进核心功能闭环，而不是省着用。</strong></li>
-    <li><strong>Agent 化集成</strong>（第 11 章）：把模型包成 Agent 的一个工具——<code>generate_pixel_art(prompt) → validate() → 失败则带错误信息重试一次 → 仍失败升级旗舰模型</code>。校验失败率就是线上监控指标，分层兜底保住尾部质量。</li>
-    <li><strong>进阶路标（RLVR）</strong>：validate() 是现成的可验证奖励——SFT 模型之上跑 GRPO（第 8 章），把「美观度」之外一切可程序判定的指标推向 100%。你已经拥有做这件事的全部知识。</li>
+    <li><strong>Deployment</strong>: <code>mlx_lm fuse</code> to merge the adapter → 4-bit quantization (Chapter 9: 4-bit is the last stop before the cliff, nearly lossless for formatted-output tasks) → a local OpenAI-compatible service (<code>mlx_lm server</code>). 8B-int4 ≈ 4.5GB, serviceable from a single Mac mini.</li>
+    <li><strong>Cost accounting</strong> (the measured version of Chapter 9's estimator): at 2.4K in / 0.7K out per generation, the marginal cost of self-hosting is about 1/5-1/10 that of the flash API and 1/200 that of the flagship API—under a "1/100 remix rate" funnel, the monthly generation cost for 100K DAU drops from the flagship's thousands of dollars to a two-digit order of magnitude. <strong>More important is the qualitative shift: the cost is low enough that you can build generation into the core feature loop, rather than rationing it.</strong></li>
+    <li><strong>Agent integration</strong> (Chapter 11): wrap the model as one tool of an Agent—<code>generate_pixel_art(prompt) → validate() → on failure, retry once with the error message → if it still fails, escalate to the flagship model</code>. The validation-failure rate is your production monitoring metric, and tiered fallbacks preserve tail quality.</li>
+    <li><strong>Advanced signpost (RLVR)</strong>: validate() is a ready-made verifiable reward—run GRPO (Chapter 8) on top of the SFT model to push every programmatically decidable metric, except "aesthetic quality," toward 100%. You already possess all the knowledge to do this.</li>
   </ul>
 
   <div class="video-card bbox">
-    <span class="v-tag">VIDEO 01 · 实操参考</span>
+    <span class="v-tag">VIDEO 01 · hands-on reference</span>
     <div class="video-frame" data-yt="yOcUCnLgvt8"></div>
     <div class="video-meta">
-      <div class="v-title">Apple MLX Fine Tuning Guide（MLX 微调完整指南）</div>
+      <div class="v-title">Apple MLX Fine Tuning Guide</div>
       <div class="v-author">Chris Hay <span class="v-duration">47:17</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南 · 跟着做一遍，把本章命令落到键盘上</summary>
+      <summary>Viewing guide · follow along once and put this chapter's commands under your fingertips</summary>
       <ul>
-        <li>覆盖：数据集构建 → Qwen 系模型选型（500M-7B 对比）→ LoRA vs 全量 → 融合导出。</li>
-        <li>重点看他处理「模型遗忘」（防基座能力退化）与数据多样性的段落——对应本章第六步。</li>
-        <li>配套读：第 8 章的 MLX 命令速查 + LoRA 计算器选 r。</li>
+        <li>Covers: dataset construction → Qwen-family model selection (500M-7B comparison) → LoRA vs. full fine-tuning → fuse and export.</li>
+        <li>Pay special attention to the segments where he handles "model forgetting" (preventing base-capability regression) and data diversity—they correspond to step six of this chapter.</li>
+        <li>Companion reading: Chapter 8's MLX command cheat sheet + the LoRA calculator for choosing r.</li>
       </ul>
     </details>
   </div>
 
-  <div class="insight"><strong>课程完结。</strong>从第 1 章的一条回归直线，到此刻你能独立完成的完整后训练闭环——回头看序章那张时间轴：你已经走完了它收录的全部技术史，并且站在了最右端的空白处。接下来的迭代将由你自己书写。附录的信息源清单会帮你保持在前沿；这套课程站点（包括 PROGRESS.md 里的全部工程记录）就留作你的参考手册。</div>
+  <div class="insight"><strong>Course complete.</strong> From a single regression line in Chapter 1 to the complete post-training loop you can now run on your own—look back at that timeline in the prologue: you've walked through the entire technical history it cataloged, and you now stand at the blank space on its far right. The iterations that come next will be written by you. The appendix's list of information sources will help you stay on the frontier; this course site (including all the engineering records in PROGRESS.md) is left to you as a reference manual.</div>
 
-  <h2 id="sec9">毕业测验</h2>
+  <h2 id="sec9">Graduation quiz</h2>
   <div class="quiz" data-quiz-id="ch13"></div>
 
   <div class="chapter-nav">
-    <a href="12-frontier.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 12 章 · 多模态与前沿</div></a>
-    <a href="appendix-resources.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">附录 · 值得追踪的信息源</div></a>
+    <a href="12-frontier.html"><div class="nav-label">◀ PREV</div><div class="nav-title">Chapter 12 · Multimodality and the Frontier</div></a>
+    <a href="appendix-resources.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">Appendix · Information Sources Worth Tracking</div></a>
   </div>
 </div>
 
 <script>
 window.QUIZ_DATA = [
   {
-    q: "「可验证性是设计出来的」在本项目中的体现是？",
+    q: "How does \"verifiability is designed in\" manifest in this project?",
     opts: [
-      "选了一个最强的模型",
-      "任务表示选择 JSON schema 而非自由像素：每条规则（hex/矩形/索引）都可程序判定，validate() 一个函数通吃评测、数据过滤、RLVR 奖励",
-      "雇了很多标注员",
-      "使用了区块链验证"
+      "We chose the strongest possible model",
+      "The task representation chose a JSON schema rather than free pixels: every rule (hex/rectangular/indices) is programmatically decidable, and one validate() function handles evaluation, data filtering, and the RLVR reward all at once",
+      "We hired lots of annotators",
+      "We used blockchain verification"
     ],
     a: 1,
-    explain: "对比扩散模型输出连续像素：无法精确校验、误差难定位。任务定义阶段的一个表示选择，决定了之后每个环节的成本与可靠性——这是全课程最值得带走的工程直觉之一。"
+    explain: "Compare diffusion-model output of continuous pixels: it can't be precisely checked and errors are hard to localize. A single representational choice at the task-definition stage determines the cost and reliability of every subsequent stage—this is one of the most valuable engineering intuitions to take away from the whole course."
   },
   {
-    q: "为什么数据集里「程序化反向生成」的那一半特别有价值？",
+    q: "Why is the half of the dataset that's \"programmatically reverse-generated\" especially valuable?",
     opts: [
-      "生成速度快",
-      "答案是程序构造的、天然 100% 合规零噪声；只需让强模型为合法 JSON 配写指令——把「难生成易验证」反转成「易构造」",
-      "不需要 GPU",
-      "可以绕过版权问题"
+      "It generates fast",
+      "The answers are program-constructed, inherently 100% compliant and noise-free; you only need a strong model to write instructions for legal JSON—this flips \"hard to generate, easy to verify\" into \"easy to construct\"",
+      "It needs no GPU",
+      "It sidesteps copyright issues"
     ],
     a: 1,
-    explain: "正向（指令→JSON）靠模型生成必有错漏；反向（程序画图→配指令）答案侧零缺陷。能反向构造数据的任务是后训练的福地——结构化输出类任务普遍具备这个性质。"
+    explain: "The forward direction (instruction → JSON) relies on model generation and inevitably has errors and omissions; the reverse direction (program draws → matching instruction) has zero defects on the answer side. A task whose data can be constructed in reverse is a blessed land for post-training—structured-output tasks generally have this property."
   },
   {
-    q: "训练前先花 30 分钟跑「同数据同配置只换架构」的对照实验，防的是什么？",
+    q: "Spending 30 minutes before training on a \"same data, same config, only swap the architecture\" controlled experiment guards against what?",
     opts: [
-      "模型过拟合",
-      "框架对架构的实现成熟度陷阱：纸面 FLOPs 相近的架构实际吞吐可差 15 倍——一夜白跑的代价远高于半小时实验",
-      "数据泄露",
-      "显存溢出"
+      "Model overfitting",
+      "The trap of a framework's implementation maturity for an architecture: architectures with similar FLOPs on paper can differ 15× in actual throughput—the cost of a wasted night far exceeds half an hour of experiment",
+      "Data leakage",
+      "Out-of-memory errors"
     ],
     a: 1,
-    explain: "第 7 章真实案例的实操化：mlx-lm 对 delta-net 系算子无融合 kernel，dense 快 15 倍省 3/4 内存。控制变量+小规模试跑是定位这类问题的唯一可靠方法。"
+    explain: "The operationalization of Chapter 7's real case: mlx-lm has no fused kernel for delta-net-family operators, so dense is 15× faster and uses 3/4 less memory. Controlling variables + a small-scale trial run is the only reliable way to pin down this kind of problem."
   },
   {
-    q: "两段式训练计划中，600 步 LoRA 阶段回答的问题是？",
+    q: "In the two-stage training plan, what question does the 600-step LoRA stage answer?",
     opts: [
-      "模型的最终质量",
-      "管线的正确性：数据格式、loss 是否下降、评测分是否从 0 动起来——用 20 分钟验证整条链路，再投入过夜的全量训练",
-      "最优的学习率",
-      "模型的安全性"
+      "The model's final quality",
+      "The correctness of the pipeline: data format, whether loss decreases, whether the evaluation score moves off 0—use 20 minutes to validate the whole chain before investing in the overnight full run",
+      "The optimal learning rate",
+      "The model's safety"
     ],
     a: 1,
-    explain: "先小后大是训练的基本纪律：管线 bug（template 错位、loss mask 漏配）在 600 步内就会暴露，比过夜后发现便宜 30 倍。0→6/12 即管线有效信号，质量留给阶段 B。"
+    explain: "Small before large is a basic discipline of training: pipeline bugs (a misaligned template, a missing loss mask) surface within 600 steps, 30× cheaper than discovering them after an overnight run. 0→6/12 is the signal that the pipeline works; quality is left to Stage B."
   },
   {
-    q: "「loss 在降但评测分不动」最可能指向？",
+    q: "\"Loss is falling but the evaluation score doesn't move\" most likely points to what?",
     opts: [
-      "学习率太小",
-      "数据问题而非拟合问题：模型在更好地拟合训练分布，但训练分布没覆盖评测失败的模式（如 32×32 样本稀缺）——补数据而非调超参",
-      "评测代码写错了（唯一可能）",
-      "模型太小"
+      "The learning rate is too small",
+      "A data problem rather than a fitting problem: the model is fitting the training distribution better, but the training distribution doesn't cover the patterns the evaluation fails on (e.g., scarce 32×32 samples)—add data rather than tune hyperparameters",
+      "The evaluation code is wrong (the only possibility)",
+      "The model is too small"
     ],
     a: 1,
-    explain: "失败案例分析表的核心逻辑：错的 3 个案例是数据工程的工单。「评测→归因→定向补数据→重训」的循环，比盲目调超参或加大模型有效得多——也便宜得多。"
+    explain: "The core logic of the failure-case table: the 3 wrong cases are work orders for data engineering. The \"evaluate → attribute → top up data in a targeted way → retrain\" loop is far more effective than blindly tuning hyperparameters or enlarging the model—and far cheaper."
   },
   {
-    q: "部署阶段对格式化输出任务做 4bit 量化「几乎无损」的原因是？",
+    q: "Why is 4-bit quantization \"nearly lossless\" for formatted-output tasks at the deployment stage?",
     opts: [
-      "4bit 对任何任务都无损",
-      "格式化输出的下一 token 分布通常高度确定（低熵），量化引入的微小 logit 扰动很难翻转 top-1 选择；开放创作类任务则更敏感",
-      "量化提升了模型能力",
-      "JSON 本身占空间小"
+      "4-bit is lossless for any task",
+      "The next-token distribution for formatted output is usually highly deterministic (low entropy); the tiny logit perturbation quantization introduces rarely flips the top-1 choice; open-ended creative tasks are more sensitive",
+      "Quantization improved the model's capability",
+      "JSON itself takes little space"
     ],
     a: 1,
-    explain: "结合第 9 章量化谱系与采样知识：低温+低熵任务对量化扰动鲁棒。收益直接：8B-int4≈4.5GB，一台 Mac mini 服务，自托管边际成本降到旗舰 API 的 1/200 量级。"
+    explain: "Combining Chapter 9's quantization spectrum with sampling knowledge: low-temperature + low-entropy tasks are robust to quantization perturbation. The payoff is direct: 8B-int4 ≈ 4.5GB, serviceable from a single Mac mini, with the marginal cost of self-hosting dropping to the order of 1/200 of the flagship API."
   },
   {
-    q: "Agent 化集成中「validate 失败→带错误重试→仍败升级旗舰」的设计综合了哪些原则？",
+    q: "In the Agent integration, which principles does the \"validate fails → retry with the error → still fails, escalate to flagship\" design combine?",
     opts: [
-      "只是简单的 try-catch",
-      "第 11 章三件套：错误即观察（带错误信息重试）、分层兜底（低置信升级）、pass^k 思维（每步校验阻断错误向下游传播）",
-      "为了多调用几次 API",
-      "防止用户看到错误"
+      "It's just a simple try-catch",
+      "Chapter 11's trio: errors as observations (retry with the error message), tiered fallbacks (escalate when low-confidence), and pass^k thinking (validation at each step blocks errors from propagating downstream)",
+      "It's just to call the API a few more times",
+      "It's to keep users from seeing errors"
     ],
     a: 1,
-    explain: "单次 90% 的小模型 + 校验重试 + 旗舰兜底，系统级可靠性可超过裸用旗舰模型，成本却低一个量级——「系统设计补模型短板」是小模型生产化的全部要义。"
+    explain: "A small model that's 90% on a single shot + validation-and-retry + a flagship fallback can achieve system-level reliability exceeding bare use of the flagship model, at an order of magnitude lower cost—\"system design compensates for the model's shortcomings\" is the whole essence of productionizing small models."
   },
   {
-    q: "课程终点回望：本项目沉淀下来的真正资产排序，最合理的是？",
+    q: "Looking back at the course's end: what is the most reasonable ranking of the real assets this project leaves behind?",
     opts: [
-      "训练出来的那个模型权重最值钱",
-      "评测集+数据管线+失败归因循环 > 模型权重：基座每半年换代，但这套系统能持续把任何新基座变成你的专用模型",
-      "GPU 硬件最值钱",
-      "提示词模板最值钱"
+      "The trained model weights are the most valuable",
+      "The evaluation set + data pipeline + failure-attribution loop > the model weights: the base model turns over every half-year, but this system can continuously turn any new base into your specialized model",
+      "The GPU hardware is the most valuable",
+      "The prompt template is the most valuable"
     ],
     a: 1,
-    explain: "第 7 章「垂直领域只做后训练」+ 第 8 章「数据集和管线是资产」的最终闭环：模型是系统的当前输出，系统本身才是复利。这也是为什么「有训练意识和数据闭环」比「训练到什么程度」更能定义一个团队的位置。"
+    explain: "The final closing of Chapter 7's \"for a vertical domain, only do post-training\" + Chapter 8's \"the dataset and pipeline are the asset\": the model is the system's current output, and the system itself is what compounds. This is also why \"having training awareness and a data loop\" defines a team's position more than \"how far the training got.\""
   }
 ];
 </script>

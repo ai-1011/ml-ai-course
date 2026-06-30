@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 2 章 · 经典机器学习算法 — 潜空间实验室</title>
+<title>Chapter 2 · Classical Machine Learning Algorithms — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -18,203 +18,204 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="../progress.html">~/学习进度</a>
-  <a href="../index.html">~/课程主页</a>
+  <a href="../zh/chapters/02-classical-ml.html" class="lang-switch">中文</a>
+  <a href="../progress.html">~/progress</a>
+  <a href="../index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">chapter 02 / classical-ml · 预计学习时间 120-150 分钟</p>
-  <h1>经典机器学习算法<br><em>分类</em>的四种世界观</h1>
+  <p class="subtitle" style="margin-top:48px">chapter 02 / classical-ml · estimated study time 120-150 min</p>
+  <h1>Classical Machine Learning Algorithms<br>Four Worldviews of <em>Classification</em></h1>
 
   <div class="audio-card bbox">
     <span class="a-icon">🎙️</span>
     <div>
-      <div class="a-label">AUDIO // 本章语音导读</div>
+      <div class="a-label">AUDIO // Chapter Audio Guide</div>
       <audio controls preload="none" src="../audio/02-intro.m4a"></audio>
     </div>
   </div>
 
   <div class="toc">
-    <div class="toc-title">本章目录</div>
+    <div class="toc-title">Chapter Contents</div>
     <ol>
-      <li><a href="#sec1">从回归到分类：一个看似微小的改动</a></li>
-      <li><a href="#sec2">逻辑回归：Sigmoid 与概率视角</a></li>
-      <li><a href="#sec3">交叉熵损失：完整推导</a></li>
-      <li><a href="#sec4">Softmax：推广到多分类</a></li>
-      <li><a href="#sec5">决策树：用问题切分世界</a></li>
-      <li><a href="#sec6">交互实验室：决策边界对决</a></li>
-      <li><a href="#sec7">集成学习：随机森林与梯度提升</a></li>
-      <li><a href="#sec8">SVM：最大间隔与核技巧</a></li>
-      <li><a href="#sec9">代码实战：四种算法同台竞技</a></li>
-      <li><a href="#sec10">章节测验</a></li>
+      <li><a href="#sec1">From Regression to Classification: A Seemingly Tiny Change</a></li>
+      <li><a href="#sec2">Logistic Regression: Sigmoid and the Probability View</a></li>
+      <li><a href="#sec3">Cross-Entropy Loss: Full Derivation</a></li>
+      <li><a href="#sec4">Softmax: Generalizing to Multiclass</a></li>
+      <li><a href="#sec5">Decision Trees: Carving Up the World with Questions</a></li>
+      <li><a href="#sec6">Interactive Lab: Decision-Boundary Showdown</a></li>
+      <li><a href="#sec7">Ensemble Learning: Random Forests and Gradient Boosting</a></li>
+      <li><a href="#sec8">SVM: Maximum Margin and the Kernel Trick</a></li>
+      <li><a href="#sec9">Code in Action: Four Algorithms Compete Head-to-Head</a></li>
+      <li><a href="#sec10">Chapter Quiz</a></li>
     </ol>
   </div>
 
-  <h2 id="sec1">从回归到分类：一个看似微小的改动</h2>
-  <p>第 1 章预测的是连续值（房价）。现在改成预测类别：邮件是不是垃圾？肿瘤是良性还是恶性？标签 $y \in \{0, 1\}$。</p>
-  <p>能不能直接用线性回归，输出 $&gt;0.5$ 算类别 1？理论上可以，实际很糟糕：① 输出值域是 $(-\infty, +\infty)$，没有概率解释，「预测值 3.7」是什么意思？② MSE 对远离边界的「过于正确」的点也施加损失，一个极端但分类正确的样本会把决策边界拉歪。</p>
-  <p>我们需要两个新零件：把输出<strong>压缩成概率</strong>的函数，和与概率匹配的<strong>损失函数</strong>。这两个零件——sigmoid/softmax 和交叉熵——会一路用到 GPT：<strong>LLM 的预训练损失就是 softmax + 交叉熵</strong>，只是类别从 2 个变成约 10 万个（词表里每个 token 是一类）。这一章的推导是第 7 章的直接地基。</p>
+  <h2 id="sec1">From Regression to Classification: A Seemingly Tiny Change</h2>
+  <p>Chapter 1 predicted a continuous value (house price). Now we switch to predicting a category: Is this email spam or not? Is this tumor benign or malignant? The label $y \in \{0, 1\}$.</p>
+  <p>Can we just use linear regression and call anything $&gt;0.5$ class 1? In theory yes, in practice terribly: ① the output range is $(-\infty, +\infty)$, with no probability interpretation—what does "predicted value 3.7" even mean? ② MSE also penalizes points that are "too correct," far from the boundary; a single extreme but correctly classified sample can drag the decision boundary out of shape.</p>
+  <p>We need two new parts: a function that <strong>squashes the output into a probability</strong>, and a <strong>loss function</strong> that matches probabilities. These two parts—sigmoid/softmax and cross-entropy—carry all the way to GPT: <strong>the pretraining loss of an LLM is exactly softmax + cross-entropy</strong>, only the number of classes goes from 2 to about 100,000 (each token in the vocabulary is one class). The derivations in this chapter are the direct foundation for Chapter 7.</p>
 
-  <h2 id="sec2">逻辑回归：Sigmoid 与概率视角</h2>
-  <p>保留线性骨架 $z = \mathbf{w}^\top\mathbf{x} + b$（这个 $z$ 有个会用一辈子的名字：<strong>logit</strong>），再套一个挤压函数：</p>
+  <h2 id="sec2">Logistic Regression: Sigmoid and the Probability View</h2>
+  <p>Keep the linear skeleton $z = \mathbf{w}^\top\mathbf{x} + b$ (this $z$ has a name you'll use for a lifetime: the <strong>logit</strong>), then wrap a squashing function around it:</p>
   $$\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \hat{p} = \sigma(\mathbf{w}^\top\mathbf{x} + b) = P(y{=}1 \mid \mathbf{x})$$
-  <p>sigmoid 把任意实数单调地压进 $(0,1)$：$z=0$ 时输出 0.5（最不确定），$z$ 越大越接近 1。它的导数有个优美的形式（推导：对 $\sigma(z)=(1+e^{-z})^{-1}$ 用链式法则后整理）：</p>
+  <p>The sigmoid monotonically squeezes any real number into $(0,1)$: at $z=0$ it outputs 0.5 (maximally uncertain), and the larger $z$ is, the closer to 1. Its derivative has an elegant form (derivation: apply the chain rule to $\sigma(z)=(1+e^{-z})^{-1}$ and simplify):</p>
   $$\sigma'(z) = \sigma(z)\,(1 - \sigma(z))$$
-  <div class="insight">为什么是 sigmoid 而不是随便找个 S 形函数？因为它是从「对数几率」反推出来的：假设<strong>几率的对数</strong>是线性的，$\ln\frac{p}{1-p} = \mathbf{w}^\top\mathbf{x} + b$，解出 $p$ 恰好就是 sigmoid。所以逻辑回归的真名是「对数几率回归」——它假设的是线性的 logit，决策边界（$p=0.5$ 即 $z=0$ 处）因此是一条直线/超平面。记住这一点，待会去实验室看它在月牙数据上的挣扎。</div>
+  <div class="insight">Why the sigmoid and not just any S-shaped function? Because it is derived backward from the "log-odds": assume that the <strong>log of the odds</strong> is linear, $\ln\frac{p}{1-p} = \mathbf{w}^\top\mathbf{x} + b$, and solving for $p$ gives exactly the sigmoid. So the true name of logistic regression is "log-odds regression"—it assumes a linear logit, and the decision boundary (where $p=0.5$, i.e. $z=0$) is therefore a straight line / hyperplane. Remember this; later in the lab you'll watch it struggle on the two-moons data.</div>
 
-  <h2 id="sec3">交叉熵损失：完整推导</h2>
-  <p>损失函数不拍脑袋，走第 1 章学过的最大似然路线。单个样本 $y \in \{0,1\}$ 服从伯努利分布，两种情况可以合写成一个式子：</p>
+  <h2 id="sec3">Cross-Entropy Loss: Full Derivation</h2>
+  <p>The loss function isn't picked out of thin air—it follows the maximum-likelihood route you learned in Chapter 1. A single sample $y \in \{0,1\}$ follows a Bernoulli distribution, and the two cases can be written together as a single expression:</p>
   $$P(y \mid \mathbf{x}) = \hat{p}^{\,y}\,(1-\hat{p})^{\,1-y}$$
-  <p>全数据集的似然是各样本连乘。取对数（连乘变求和，且不改变最优点），再取负号变成「越小越好」的损失，除以 $n$ 取平均：</p>
+  <p>The likelihood of the whole dataset is the product over all samples. Take the log (turning the product into a sum, without changing the optimum), then negate it to make it a "smaller is better" loss, and divide by $n$ to average:</p>
   $$L = -\frac{1}{n}\sum_{i=1}^n \Big[ y^{(i)} \ln \hat{p}^{(i)} + (1 - y^{(i)}) \ln (1 - \hat{p}^{(i)}) \Big]$$
-  <p>这就是<strong>二元交叉熵（Binary Cross-Entropy）</strong>。直觉检查：若真实 $y=1$，损失是 $-\ln\hat{p}$——预测 $\hat{p}\to 1$ 损失趋于 0，$\hat{p}\to 0$ 损失爆炸到无穷。<strong>对自信的错误施以无界惩罚</strong>，这正是分类任务想要的性格。</p>
-  <p>现在求梯度。对 $z$ 用链式法则：$\frac{\partial L_i}{\partial z} = \frac{\partial L_i}{\partial \hat{p}}\cdot\frac{\partial \hat{p}}{\partial z}$。代入 $\sigma' = \sigma(1-\sigma)$，一串看似复杂的项神奇地相消（强烈建议手推一次），剩下：</p>
+  <p>This is <strong>Binary Cross-Entropy</strong>. A sanity check: if the truth is $y=1$, the loss is $-\ln\hat{p}$—as the prediction $\hat{p}\to 1$ the loss goes to 0, and as $\hat{p}\to 0$ the loss explodes to infinity. <strong>Unbounded penalty for confident mistakes</strong>—exactly the temperament a classification task wants.</p>
+  <p>Now for the gradient. Apply the chain rule with respect to $z$: $\frac{\partial L_i}{\partial z} = \frac{\partial L_i}{\partial \hat{p}}\cdot\frac{\partial \hat{p}}{\partial z}$. Substitute $\sigma' = \sigma(1-\sigma)$, and a string of seemingly complicated terms magically cancels (strongly recommend deriving this by hand once), leaving:</p>
   $$\frac{\partial L_i}{\partial z} = \hat{p}^{(i)} - y^{(i)} \qquad\Longrightarrow\qquad \nabla_\mathbf{w} L = \frac{1}{n}\sum_i \big(\hat{p}^{(i)} - y^{(i)}\big)\,\mathbf{x}^{(i)}$$
-  <div class="note">又是「<strong>误差 × 输入</strong>」！和第 1 章线性回归的梯度形状一模一样——这不是巧合。MSE+恒等输出、交叉熵+sigmoid、多分类交叉熵+softmax，这三对组合的梯度全是 $(\hat{y}-y)\cdot x$。背后的统一理论叫「广义线性模型 + 规范链接函数」：<strong>损失和输出函数配对正确时，梯度永远干净得像没经过任何非线性</strong>。这也是深度学习框架里 sigmoid/softmax 总和交叉熵融合成一个算子的原因（数值稳定 + 梯度简洁）。</div>
+  <div class="note">It's "<strong>error × input</strong>" again! Exactly the same shape as the gradient of linear regression in Chapter 1—and that's no coincidence. MSE + identity output, cross-entropy + sigmoid, and multiclass cross-entropy + softmax: the gradient of all three pairings is $(\hat{y}-y)\cdot x$. The unifying theory behind this is called "generalized linear models + canonical link function": <strong>when the loss and output function are paired correctly, the gradient always comes out as clean as if no nonlinearity were ever involved</strong>. This is also why deep learning frameworks always fuse sigmoid/softmax with cross-entropy into a single operator (numerical stability + gradient simplicity).</div>
 
   <details class="think">
-    <summary>如果用 MSE 配 sigmoid 做分类，梯度会出什么问题？</summary>
-    <div class="answer">$\frac{\partial}{\partial z}\frac{1}{2}(\hat{p}-y)^2 = (\hat{p}-y)\cdot \sigma'(z) = (\hat{p}-y)\cdot\hat{p}(1-\hat{p})$。多出来的 $\hat{p}(1-\hat{p})$ 因子在 $\hat{p}$ 接近 0 或 1 时趋于零——也就是说<strong>模型错得越自信（如 $y=1$ 但 $\hat p \approx 0$），梯度反而越接近零，几乎学不动</strong>。交叉熵恰好消掉了这个因子，错得越离谱梯度越大。这是「损失函数要与输出层匹配」最生动的反例，也是早期神经网络训练慢的原因之一。</div>
+    <summary>If you paired MSE with sigmoid for classification, what would go wrong with the gradient?</summary>
+    <div class="answer">$\frac{\partial}{\partial z}\frac{1}{2}(\hat{p}-y)^2 = (\hat{p}-y)\cdot \sigma'(z) = (\hat{p}-y)\cdot\hat{p}(1-\hat{p})$. The extra factor $\hat{p}(1-\hat{p})$ goes to zero when $\hat{p}$ approaches 0 or 1—meaning <strong>the more confidently the model is wrong (e.g. $y=1$ but $\hat p \approx 0$), the closer the gradient is to zero, and it can barely learn</strong>. Cross-entropy cancels exactly this factor, so the more outrageous the error, the larger the gradient. This is the most vivid counterexample to "the loss function must match the output layer," and one of the reasons early neural networks trained so slowly.</div>
   </details>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 01</span>
     <div class="video-frame" data-yt="yIYKR4sgzI8"></div>
     <div class="video-meta">
-      <div class="v-title">Logistic Regression（逻辑回归，清楚明白版）</div>
+      <div class="v-title">Logistic Regression (clearly explained)</div>
       <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">8:47</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南</summary>
+      <summary>Viewing Guide</summary>
       <ul>
-        <li><span class="ts">01:20</span> 为什么直接用直线拟合 0/1 标签会出问题——对应本章 §1。</li>
-        <li><span class="ts">03:30</span> S 形曲线与概率解释；注意他强调「拟合的是对数几率」。</li>
-        <li><span class="ts">06:00</span> 与线性回归的异同总结——验证你对「换损失不换骨架」的理解。</li>
+        <li><span class="ts">01:20</span> Why fitting a straight line directly to 0/1 labels goes wrong—corresponds to §1 of this chapter.</li>
+        <li><span class="ts">03:30</span> The S-shaped curve and its probability interpretation; note where he stresses "what's being fit is the log-odds."</li>
+        <li><span class="ts">06:00</span> A summary of the similarities and differences with linear regression—test your grasp of "swap the loss, keep the skeleton."</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec4">Softmax：推广到多分类</h2>
-  <p>$K$ 类时，让模型输出 $K$ 个 logit $z_1,\dots,z_K$，用 softmax 归一化成概率分布：</p>
-  $$\hat{p}_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}, \qquad L = -\ln \hat{p}_{y}\ \text{（只罚正确类别的概率）}$$
-  <p>几个工程上必须知道的细节：</p>
+  <h2 id="sec4">Softmax: Generalizing to Multiclass</h2>
+  <p>For $K$ classes, let the model output $K$ logits $z_1,\dots,z_K$, and normalize them into a probability distribution with softmax:</p>
+  $$\hat{p}_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}, \qquad L = -\ln \hat{p}_{y}\ \text{(only penalize the probability of the correct class)}$$
+  <p>A few details you must know in engineering practice:</p>
   <ul>
-    <li><strong>数值稳定性</strong>：$e^{z}$ 极易溢出。实现时先减去最大值 $z_k - \max_j z_j$（softmax 对平移不变，结果不变）。每个深度学习框架内部都这么做。</li>
-    <li><strong>温度</strong>：$\hat{p}_k \propto e^{z_k / T}$。$T&gt;1$ 分布变平（更随机），$T\to 0$ 退化成 argmax。<strong>这就是你调 LLM API 时那个 temperature 参数的数学本体</strong>（第 9 章采样策略详讲）。</li>
-    <li>梯度依然是 $\hat{p}_k - \mathbb{1}[k{=}y]$——「误差×输入」家族的第三位成员。</li>
+    <li><strong>Numerical stability</strong>: $e^{z}$ overflows extremely easily. In implementation, first subtract the maximum value, $z_k - \max_j z_j$ (softmax is invariant to shifts, so the result is unchanged). Every deep learning framework does this internally.</li>
+    <li><strong>Temperature</strong>: $\hat{p}_k \propto e^{z_k / T}$. With $T&gt;1$ the distribution flattens (more random), and as $T\to 0$ it degenerates to argmax. <strong>This is the mathematical essence of that temperature parameter you tune when calling an LLM API</strong> (sampling strategies are covered in detail in Chapter 9).</li>
+    <li>The gradient is still $\hat{p}_k - \mathbb{1}[k{=}y]$—the third member of the "error × input" family.</li>
   </ul>
 
-  <h2 id="sec5">决策树：用问题切分世界</h2>
-  <p>换一种完全不同的世界观：不学权重，学<strong>一连串问题</strong>。「面积 &gt; 90㎡？」→ 是 →「房龄 &lt; 10 年？」→ …… 每个内部节点是一次特征切分，每个叶子是一个预测。它天生处理非线性、不在乎特征量纲、人类可读。</p>
-  <h3>怎么选「最好的问题」？</h3>
-  <p>贪心地选让子节点<strong>最纯</strong>的切分。两种纯度度量：</p>
-  $$\text{熵：} H(S) = -\sum_k p_k \log_2 p_k \qquad\qquad \text{基尼：} G(S) = 1 - \sum_k p_k^2$$
-  <p>都在「各类均匀混合」时最大、「只剩一类」时为 0。<strong>信息增益</strong> = 父节点熵 − 子节点熵的加权平均；CART 算法用基尼（无对数，算得快），效果与熵几乎无差。对切分点 $t$ 的搜索就是：对每个特征的每个候选阈值，算一遍加权纯度，取最优——你将在实验室里亲眼看到这种「轴对齐切分」画出的矩形拼图边界。</p>
-  <div class="warn">单棵树的致命弱点是<strong>高方差</strong>（第 1 章偏差-方差语言）：不加限制地长，它能把训练集切到每个叶子一个样本——完美记住所有噪声。去实验室把树深调到 12 看看边界长什么样：support 为 1 的细碎矩形，就是过拟合的形状。控制手段：限制深度/叶子最小样本数（预剪枝）、代价复杂度剪枝（后剪枝）——或者，干脆换思路：种一片森林。</div>
+  <h2 id="sec5">Decision Trees: Carving Up the World with Questions</h2>
+  <p>Switch to a completely different worldview: don't learn weights, learn <strong>a sequence of questions</strong>. "Area &gt; 90㎡?" → Yes → "Age &lt; 10 years?" → … Each internal node is one feature split, and each leaf is one prediction. It naturally handles nonlinearity, doesn't care about feature scale, and is human-readable.</p>
+  <h3>How do we pick the "best question"?</h3>
+  <p>Greedily pick the split that makes the child nodes <strong>purest</strong>. Two purity measures:</p>
+  $$\text{Entropy: } H(S) = -\sum_k p_k \log_2 p_k \qquad\qquad \text{Gini: } G(S) = 1 - \sum_k p_k^2$$
+  <p>Both are maximal when "all classes are evenly mixed" and 0 when "only one class remains." <strong>Information gain</strong> = the entropy of the parent node − the weighted average entropy of the child nodes; the CART algorithm uses Gini (no logarithm, so it computes faster), with results almost indistinguishable from entropy. The search over the split point $t$ is just this: for every candidate threshold of every feature, compute the weighted purity once and take the best—you'll see with your own eyes in the lab the rectangular patchwork boundary that this "axis-aligned splitting" draws.</p>
+  <div class="warn">The fatal weakness of a single tree is <strong>high variance</strong> (in the bias-variance language of Chapter 1): grown without limit, it can split the training set down to one sample per leaf—perfectly memorizing all the noise. Go to the lab and set the tree depth to 12 to see what the boundary looks like: tiny, fragmented rectangles with support of 1—that's the shape of overfitting. Ways to control it: limit depth / minimum samples per leaf (pre-pruning), cost-complexity pruning (post-pruning)—or, simply change your approach: plant a whole forest.</div>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 02</span>
     <div class="video-frame" data-yt="_L39rN6gz7Y"></div>
     <div class="video-meta">
-      <div class="v-title">Decision and Classification Trees（决策树）</div>
+      <div class="v-title">Decision and Classification Trees</div>
       <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">18:08</span></div>
     </div>
     <details class="video-guide">
-      <summary>观看指南</summary>
+      <summary>Viewing Guide</summary>
       <ul>
-        <li><span class="ts">04:00</span> 用真实数字一步步算基尼不纯度——跟着算一遍胜过看十遍公式。</li>
-        <li><span class="ts">10:30</span> 数值特征怎么选切分阈值（相邻值取中点遍历）——正是实验室里 JS 实现的逻辑。</li>
-        <li><span class="ts">15:00</span> 叶子样本过少的问题——过拟合的前兆。</li>
+        <li><span class="ts">04:00</span> Computing Gini impurity step by step with real numbers—working through it once beats watching the formula ten times.</li>
+        <li><span class="ts">10:30</span> How to choose split thresholds for numeric features (sweep the midpoints of adjacent values)—exactly the logic of the JS implementation in the lab.</li>
+        <li><span class="ts">15:00</span> The problem of too few samples per leaf—the precursor to overfitting.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec6">交互实验室：决策边界对决</h2>
-  <p>同一份数据，三种算法看到的世界完全不同。逻辑回归只能画直线；kNN 的边界跟着数据走但锯齿斑驳；决策树只会画横平竖直的矩形。<strong>必做实验：①月牙数据下对比三者；②XOR 数据让逻辑回归当场翻车（线性模型的极限，第 3 章神经网络的出场理由）；③树深调到 12 看过拟合、调回 2 看欠拟合；④kNN 的 k=1 vs k=15 对比（方差 vs 偏差）。</strong></p>
+  <h2 id="sec6">Interactive Lab: Decision-Boundary Showdown</h2>
+  <p>On the same data, three algorithms see completely different worlds. Logistic regression can only draw straight lines; kNN's boundary follows the data but is jagged and mottled; the decision tree only draws horizontal-and-vertical rectangles. <strong>Required experiments: ① compare all three on the two-moons data; ② let logistic regression fail spectacularly on XOR data (the limit of linear models, and the reason neural networks make their entrance in Chapter 3); ③ set tree depth to 12 to see overfitting, dial it back to 2 to see underfitting; ④ compare kNN at k=1 vs k=15 (variance vs bias).</strong></p>
 
   <div class="playground bbox">
     <h4>decision-boundary.compare</h4>
-    <p class="pg-hint">点击画布放点 · 背景色块 = 模型对该区域的预测类别 · 训练集准确率实时显示</p>
+    <p class="pg-hint">Click the canvas to place points · background color blocks = the model's predicted class for that region · training accuracy shown in real time</p>
     <canvas id="bd-canvas"></canvas>
     <div class="pg-controls">
-      <label>算法 <select id="bd-model">
-        <option value="logreg">逻辑回归（线性）</option>
-        <option value="knn">kNN 最近邻</option>
-        <option value="tree">决策树 CART</option>
+      <label>Algorithm <select id="bd-model">
+        <option value="logreg">Logistic Regression (linear)</option>
+        <option value="knn">kNN nearest neighbors</option>
+        <option value="tree">Decision Tree CART</option>
       </select></label>
-      <label id="bd-depth-wrap" style="display:none">树深 <input type="range" id="bd-depth" min="1" max="12" value="4"> <span id="bd-depth-val">4</span></label>
+      <label id="bd-depth-wrap" style="display:none">Tree depth <input type="range" id="bd-depth" min="1" max="12" value="4"> <span id="bd-depth-val">4</span></label>
       <label id="bd-k-wrap" style="display:none">k <input type="range" id="bd-k" min="1" max="15" step="2" value="5"> <span id="bd-k-val">5</span></label>
-      <button id="bd-class" class="secondary">● 当前画绿类</button>
-      <label>预设 <select id="bd-preset">
-        <option value="">选择…</option>
-        <option value="blobs">两团（线性可分）</option>
-        <option value="moons">月牙</option>
+      <button id="bd-class" class="secondary">● Currently drawing green class</button>
+      <label>Preset <select id="bd-preset">
+        <option value="">Select…</option>
+        <option value="blobs">Two blobs (linearly separable)</option>
+        <option value="moons">Two moons</option>
         <option value="xor">XOR</option>
-        <option value="circle">同心圆</option>
+        <option value="circle">Concentric circles</option>
       </select></label>
-      <button id="bd-clear" class="secondary">清空</button>
+      <button id="bd-clear" class="secondary">Clear</button>
     </div>
-    <div class="pg-readout"><span>训练集准确率 = <b id="bd-acc">—</b></span><span style="color:var(--paper-dim)">注意：训练集 100% ≠ 好模型（想想第 1 章的过拟合）</span></div>
+    <div class="pg-readout"><span>Training accuracy = <b id="bd-acc">—</b></span><span style="color:var(--paper-dim)">Note: 100% training accuracy ≠ a good model (think back to the overfitting in Chapter 1)</span></div>
   </div>
 
-  <h2 id="sec7">集成学习：随机森林与梯度提升</h2>
-  <p>「三个臭皮匠」的两种科学化方式，方向相反：</p>
-  <h3>Bagging → 随机森林：并联降方差</h3>
-  <p>对训练集做 $B$ 次有放回抽样（bootstrap），各训练一棵<strong>不剪枝的深树</strong>，预测时投票。$B$ 个方差为 $\sigma^2$、两两相关系数 $\rho$ 的估计器取平均后，方差变为：</p>
+  <h2 id="sec7">Ensemble Learning: Random Forests and Gradient Boosting</h2>
+  <p>Two scientific versions of "two heads are better than one," pointing in opposite directions:</p>
+  <h3>Bagging → Random Forest: parallel, to reduce variance</h3>
+  <p>Take $B$ bootstrap samples (sampling with replacement) from the training set, train one <strong>unpruned deep tree</strong> on each, and vote at prediction time. Averaging $B$ estimators each with variance $\sigma^2$ and pairwise correlation coefficient $\rho$, the variance becomes:</p>
   $$\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2$$
-  <p>第二项随 $B$ 消失，但第一项卡在 $\rho\sigma^2$——<strong>树之间越相关，平均的收益越有限</strong>。随机森林的点睛之笔由此而来：每次分裂只从随机抽的 $\sqrt{d}$ 个特征里选，强行让树彼此「想得不一样」，把 $\rho$ 压下去。这就是「多样性比个体强度更重要」的数学表达。</p>
-  <h3>Boosting → 梯度提升：串联降偏差</h3>
-  <p>反过来用一串<strong>浅树（弱学习器）</strong>，每棵专门修正前面所有树的残余错误。第 $m$ 步的精妙视角：把当前模型的预测 $F_{m-1}(x)$ 看作「参数」，对它求损失的负梯度 $r_i = -\frac{\partial L(y_i, F)}{\partial F}\big|_{F_{m-1}}$，<strong>训练一棵小树去拟合这个负梯度</strong>，然后 $F_m = F_{m-1} + \eta \cdot \text{tree}_m$。MSE 下负梯度恰好就是残差 $y - F(x)$，所以直觉版叙事是「每棵树学习上一轮的残差」——但负梯度视角才是它叫「<strong>梯度</strong>提升」的原因：这是在函数空间里做梯度下降。</p>
-  <p><strong>XGBoost</strong>（2014）把这套做到工业极致：目标函数二阶泰勒展开（牛顿法而非单纯梯度）、对叶子权重加 L2 正则、缺失值自动学习默认方向、直方图加速与并行。在中小规模表格数据上，「XGBoost/LightGBM 优于神经网络」直到 2026 年仍是基本事实——别看完本课程就觉得万物皆深度学习。</p>
+  <p>The second term vanishes as $B$ grows, but the first term is stuck at $\rho\sigma^2$—<strong>the more correlated the trees are, the more limited the benefit of averaging</strong>. This is where the masterstroke of the random forest comes from: at each split, choose only from a randomly drawn subset of $\sqrt{d}$ features, forcing the trees to "think differently" from one another and pushing $\rho$ down. This is the mathematical expression of "diversity matters more than individual strength."</p>
+  <h3>Boosting → Gradient Boosting: sequential, to reduce bias</h3>
+  <p>Conversely, use a sequence of <strong>shallow trees (weak learners)</strong>, each dedicated to correcting the residual errors of all the trees before it. The clever perspective at step $m$: treat the current model's prediction $F_{m-1}(x)$ as a "parameter," compute the negative gradient of the loss with respect to it $r_i = -\frac{\partial L(y_i, F)}{\partial F}\big|_{F_{m-1}}$, <strong>train a small tree to fit this negative gradient</strong>, then set $F_m = F_{m-1} + \eta \cdot \text{tree}_m$. Under MSE the negative gradient is exactly the residual $y - F(x)$, so the intuitive version of the story is "each tree learns the residual of the previous round"—but the negative-gradient view is why it's called "<strong>gradient</strong> boosting": it's doing gradient descent in function space.</p>
+  <p><strong>XGBoost</strong> (2014) pushes this to its industrial extreme: a second-order Taylor expansion of the objective (Newton's method rather than plain gradient), L2 regularization on the leaf weights, automatically learning a default direction for missing values, histogram acceleration and parallelism. On small- to medium-scale tabular data, "XGBoost/LightGBM beats neural networks" remains a basic fact even in 2026—don't finish this course thinking everything is deep learning.</p>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 03</span>
     <div class="video-frame" data-yt="3CC4N4z3GJc"></div>
     <div class="video-meta">
-      <div class="v-title">Gradient Boost Part 1: Regression Main Ideas（梯度提升主思想）</div>
+      <div class="v-title">Gradient Boost Part 1: Regression Main Ideas</div>
       <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">15:52</span></div>
     </div>
     <details class="video-guide">
-      <summary>观看指南</summary>
+      <summary>Viewing Guide</summary>
       <ul>
-        <li><span class="ts">03:00</span> 从一个常数预测开始（初始模型 $F_0$ = 均值）。</li>
-        <li><span class="ts">06:30</span> 用树拟合残差、乘学习率后叠加——对应 $F_m = F_{m-1} + \eta\cdot\text{tree}_m$。</li>
-        <li><span class="ts">12:00</span> 为什么要乘学习率（每步只信一点点）——和第 1 章梯度下降的 η 是同一个哲学。</li>
+        <li><span class="ts">03:00</span> Starting from a constant prediction (initial model $F_0$ = the mean).</li>
+        <li><span class="ts">06:30</span> Fitting the residuals with a tree, multiplying by the learning rate and adding it on—corresponds to $F_m = F_{m-1} + \eta\cdot\text{tree}_m$.</li>
+        <li><span class="ts">12:00</span> Why multiply by the learning rate (trust each step only a little)—the same philosophy as the η of gradient descent in Chapter 1.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec8">SVM：最大间隔与核技巧</h2>
-  <p>可分数据有无数条分隔直线，哪条最好？SVM 的回答：<strong>离两边最近样本都最远的那条</strong>——最大化间隔（margin）。几何推导：点到超平面 $\mathbf{w}^\top\mathbf{x}+b=0$ 的距离是 $\frac{|\mathbf{w}^\top\mathbf{x}+b|}{\|\mathbf{w}\|}$，约定支持向量处 $|\mathbf{w}^\top\mathbf{x}+b|=1$，则间隔为 $\frac{2}{\|\mathbf{w}\|}$。最大化间隔等价于：</p>
+  <h2 id="sec8">SVM: Maximum Margin and the Kernel Trick</h2>
+  <p>Separable data has infinitely many separating lines—which is best? SVM's answer: <strong>the one that is farthest from the nearest samples on both sides</strong>—maximize the margin. The geometric derivation: the distance from a point to the hyperplane $\mathbf{w}^\top\mathbf{x}+b=0$ is $\frac{|\mathbf{w}^\top\mathbf{x}+b|}{\|\mathbf{w}\|}$; fixing $|\mathbf{w}^\top\mathbf{x}+b|=1$ at the support vectors, the margin is $\frac{2}{\|\mathbf{w}\|}$. Maximizing the margin is equivalent to:</p>
   $$\min_{\mathbf{w},b}\ \frac{1}{2}\|\mathbf{w}\|^2 \quad \text{s.t.}\quad y^{(i)}(\mathbf{w}^\top\mathbf{x}^{(i)} + b) \ge 1,\ \forall i \qquad (y \in \{-1,+1\})$$
-  <p>凸二次规划，有全局最优。现实数据有噪声，引入松弛变量 $\xi_i \ge 0$ 允许个别点越界，代价由超参 $C$ 控制（<strong>软间隔</strong>，1995）。用拉格朗日乘子法转成<strong>对偶问题</strong>后，发生两件大事：</p>
+  <p>A convex quadratic program, with a global optimum. Real data is noisy, so introduce slack variables $\xi_i \ge 0$ to let a few points cross the boundary, with the cost controlled by the hyperparameter $C$ (<strong>soft margin</strong>, 1995). After converting it into the <strong>dual problem</strong> via Lagrange multipliers, two big things happen:</p>
   $$\max_{\alpha}\ \sum_i \alpha_i - \frac{1}{2}\sum_{i,j} \alpha_i \alpha_j y^{(i)} y^{(j)} \langle \mathbf{x}^{(i)}, \mathbf{x}^{(j)} \rangle$$
   <ul>
-    <li>解出来大部分 $\alpha_i = 0$，只有间隔边缘的<strong>支持向量</strong>非零——模型只由少数关键样本定义。</li>
-    <li>数据只以<strong>内积</strong> $\langle \mathbf{x}^{(i)}, \mathbf{x}^{(j)} \rangle$ 的形式出现——核技巧的大门打开了。</li>
+    <li>Most of the solved $\alpha_i = 0$; only the <strong>support vectors</strong> at the margin's edge are nonzero—the model is defined by just a few key samples.</li>
+    <li>The data appears only in the form of <strong>inner products</strong> $\langle \mathbf{x}^{(i)}, \mathbf{x}^{(j)} \rangle$—the door to the kernel trick swings open.</li>
   </ul>
-  <div class="insight"><strong>核技巧</strong>：把内积替换成核函数 $K(\mathbf{x}, \mathbf{x}')$，等价于先把数据映射到高维空间 $\phi(\mathbf{x})$ 再做线性 SVM，却<strong>从不显式计算 $\phi$</strong>。RBF 核 $K(\mathbf{x},\mathbf{x}') = e^{-\gamma\|\mathbf{x}-\mathbf{x}'\|^2}$ 对应无限维特征空间——在原空间里画出任意弯曲的边界，代价只是算个指数。「同心圆」数据逻辑回归无解，RBF-SVM 轻松拿下（代码实战里亲手验证）。这种「升维让不可分变可分」的思想，与深度学习「学一个好的表示空间」殊途同归——只不过 SVM 的映射是固定的，神经网络的映射是学出来的。这是两个时代的分水岭。</div>
+  <div class="insight"><strong>The kernel trick</strong>: replace the inner product with a kernel function $K(\mathbf{x}, \mathbf{x}')$, which is equivalent to first mapping the data into a high-dimensional space $\phi(\mathbf{x})$ and then running a linear SVM, yet <strong>never explicitly computing $\phi$</strong>. The RBF kernel $K(\mathbf{x},\mathbf{x}') = e^{-\gamma\|\mathbf{x}-\mathbf{x}'\|^2}$ corresponds to an infinite-dimensional feature space—drawing arbitrarily curved boundaries in the original space, at the cost of just computing an exponential. Logistic regression has no solution on the "concentric circles" data, while RBF-SVM handles it with ease (verify it for yourself in Code in Action). This idea of "raising the dimension to make the inseparable separable" reaches the same goal as deep learning's "learn a good representation space" by a different road—only that SVM's mapping is fixed, while a neural network's mapping is learned. This is the watershed between two eras.</div>
 
   <div class="video-card bbox">
     <span class="v-tag">VIDEO 04</span>
     <div class="video-frame" data-yt="efR1C6CvhmE"></div>
     <div class="video-meta">
-      <div class="v-title">Support Vector Machines Part 1（SVM 主思想）</div>
+      <div class="v-title">Support Vector Machines Part 1 (main ideas)</div>
       <div class="v-author">StatQuest with Josh Starmer <span class="v-duration">20:32</span></div>
     </div>
     <details class="video-guide">
-      <summary>观看指南</summary>
+      <summary>Viewing Guide</summary>
       <ul>
-        <li><span class="ts">04:30</span> 最大间隔分类器及其对离群点的敏感——为什么需要软间隔。</li>
-        <li><span class="ts">12:00</span> 一维不可分数据升到二维后线性可分——核技巧的几何直觉，全片最重要的画面。</li>
-        <li><span class="ts">17:30</span> 多项式核与 RBF 核的直观对比。</li>
+        <li><span class="ts">04:30</span> The maximum-margin classifier and its sensitivity to outliers—why we need the soft margin.</li>
+        <li><span class="ts">12:00</span> One-dimensional inseparable data becoming linearly separable after being lifted to two dimensions—the geometric intuition of the kernel trick, the most important frame in the whole video.</li>
+        <li><span class="ts">17:30</span> An intuitive comparison of the polynomial kernel and the RBF kernel.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec9">代码实战：四种算法同台竞技</h2>
+  <h2 id="sec9">Code in Action: Four Algorithms Compete Head-to-Head</h2>
   <span class="code-label">python · classifiers_showdown.py</span>
-  <pre><code># 四种世界观在两个数据集上的对决
+  <pre><code># Four worldviews face off on two datasets
 import numpy as np
 from sklearn.datasets import make_moons, make_circles
 from sklearn.model_selection import train_test_split
@@ -228,119 +229,119 @@ datasets = {
     "circles": make_circles(n_samples=500, noise=0.1, factor=0.4, random_state=0),
 }
 models = {
-    "LogReg(线性)":   LogisticRegression(),
+    "LogReg(linear)": LogisticRegression(),
     "Tree(d=4)":      DecisionTreeClassifier(max_depth=4),
     "RandomForest":   RandomForestClassifier(n_estimators=200),
-    "GradBoost":      GradientBoostingClassifier(),          # 浅树串联
+    "GradBoost":      GradientBoostingClassifier(),          # shallow trees in sequence
     "SVM-RBF":        SVC(kernel="rbf", C=1.0, gamma="scale"),
 }
 for dname, (X, y) in datasets.items():
     Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.3, random_state=0)
     print(f"\n== {dname} ==")
     for mname, m in models.items():
-        acc = m.fit(Xtr, ytr).score(Xte, yte)     # 注意：评测用测试集！
+        acc = m.fit(Xtr, ytr).score(Xte, yte)     # Note: evaluate on the test set!
         print(f"  {mname:14s} {acc:.3f}")
-# 预期：moons/circles 上 LogReg 明显落后（线性边界的极限），
-# RBF-SVM 与集成方法接近满分。把 noise 调大再跑——排名会怎么变？</code></pre>
+# Expected: on moons/circles LogReg clearly lags (the limit of a linear boundary),
+# while RBF-SVM and the ensemble methods are near perfect. Crank up noise and rerun—how does the ranking change?</code></pre>
 
   <details class="think">
-    <summary>什么时候该选树模型（XGBoost），什么时候该选神经网络？</summary>
-    <div class="answer">2026 年的实用判据依然是：<strong>表格数据（特征已是人造的、有语义的列）→ 先试梯度提升树</strong>；样本量在几千到几百万、特征几十到几千维时，树模型往往更准、更快、更省调参。<strong>感知类数据（图像/音频/文本——原始信号，特征需要学出来）→ 深度学习无可替代</strong>，因为它的本质优势是表示学习（第 3、4 章）。混合场景（表格+文本列）常见做法是 LLM/embedding 抽特征喂给 XGBoost。面试和实战都常考这个判断。</div>
+    <summary>When should you choose a tree model (XGBoost), and when a neural network?</summary>
+    <div class="answer">The practical criterion in 2026 is still: <strong>tabular data (features are already engineered, semantic columns) → try gradient-boosted trees first</strong>; with sample sizes from a few thousand to a few million and feature dimensions from dozens to thousands, tree models are often more accurate, faster, and require less tuning. <strong>Perceptual data (images / audio / text—raw signals whose features must be learned) → deep learning is irreplaceable</strong>, because its essential advantage is representation learning (Chapters 3 and 4). For mixed scenarios (tabular + text columns), a common practice is to extract features with an LLM/embedding and feed them to XGBoost. This judgment comes up often in both interviews and practice.</div>
   </details>
 
-  <h2 id="sec10">章节测验</h2>
+  <h2 id="sec10">Chapter Quiz</h2>
   <div class="quiz" data-quiz-id="ch2"></div>
 
   <div class="chapter-nav">
-    <a href="01-ml-foundations.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 1 章 · 机器学习入门与核心概念</div></a>
-    <a href="03-deep-learning.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 3 章 · 深度学习基础（迭代中…）</div></a>
+    <a href="01-ml-foundations.html"><div class="nav-label">◀ PREV</div><div class="nav-title">Chapter 1 · Introduction to Machine Learning and Core Concepts</div></a>
+    <a href="03-deep-learning.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">Chapter 3 · Foundations of Deep Learning (in progress…)</div></a>
   </div>
 </div>
 
 <script>
 window.QUIZ_DATA = [
   {
-    q: "为什么分类任务不直接用线性回归 + 0.5 阈值？最关键的问题是？",
+    q: "Why not just use linear regression + a 0.5 threshold for classification? What is the most critical problem?",
     opts: [
-      "线性回归算得太慢",
-      "输出无概率解释，且 MSE 会让「分类正确但数值极端」的样本拉歪决策边界",
-      "线性回归只能处理两个特征",
-      "线性回归无法用梯度下降训练"
+      "Linear regression is too slow to compute",
+      "The output has no probability interpretation, and MSE lets samples that are 'correctly classified but numerically extreme' drag the decision boundary out of shape",
+      "Linear regression can only handle two features",
+      "Linear regression cannot be trained with gradient descent"
     ],
     a: 1,
-    explain: "一个 z=10 的样本（分类极其正确）在 MSE 下会产生巨大损失（因为目标是 1 而不是 10），模型被迫迁就它而牺牲边界附近的样本。逻辑回归用 sigmoid+交叉熵后，「越界的正确」不再被惩罚。"
+    explain: "A sample with z=10 (extremely correctly classified) produces a huge loss under MSE (because the target is 1, not 10), forcing the model to accommodate it at the expense of samples near the boundary. After logistic regression uses sigmoid + cross-entropy, 'being correct beyond the boundary' is no longer penalized."
   },
   {
-    q: "交叉熵损失下，sigmoid 输出对 logit z 的梯度 ∂L/∂z 等于？",
+    q: "Under cross-entropy loss, the gradient of the sigmoid output with respect to the logit z, ∂L/∂z, equals?",
     opts: ["p̂(1-p̂)", "p̂ - y", "(p̂-y)·p̂(1-p̂)", "-y·ln(p̂)"],
     a: 1,
-    explain: "交叉熵的导数与 sigmoid 的导数相乘后恰好相消，剩下干净的 p̂-y（误差本身）。选项 C 是「MSE 配 sigmoid」的梯度——多出的 p̂(1-p̂) 因子会让自信的错误学不动，这正是不用 MSE 做分类的深层原因。"
+    explain: "The derivative of cross-entropy and the derivative of the sigmoid cancel exactly when multiplied, leaving the clean p̂-y (the error itself). Option C is the gradient of 'MSE with sigmoid'—the extra p̂(1-p̂) factor makes confident mistakes unable to learn, which is precisely the deeper reason not to use MSE for classification."
   },
   {
-    q: "LLM 调 API 时的 temperature 参数，数学上作用在哪里？",
+    q: "Where, mathematically, does the temperature parameter act when calling an LLM API?",
     opts: [
-      "控制学习率",
-      "softmax 里把 logit 除以 T：T 越大概率分布越平、采样越随机",
-      "控制上下文窗口长度",
-      "控制 KV cache 大小"
+      "It controls the learning rate",
+      "Inside softmax it divides the logits by T: the larger T, the flatter the probability distribution and the more random the sampling",
+      "It controls the context window length",
+      "It controls the KV cache size"
     ],
     a: 1,
-    explain: "p_k ∝ exp(z_k/T)。T→0 时最大 logit 独占概率（趋近贪心解码），T>1 时分布趋平、输出更多样。本章学的 softmax 正是 LLM 输出层每个 token 都在经历的运算。"
+    explain: "p_k ∝ exp(z_k/T). As T→0 the largest logit monopolizes the probability (approaching greedy decoding), and with T>1 the distribution flattens and the output becomes more diverse. The softmax learned in this chapter is exactly the operation every token at an LLM's output layer goes through."
   },
   {
-    q: "决策树选切分时，「好的切分」标准是？",
+    q: "When a decision tree chooses a split, what is the criterion for a 'good split'?",
     opts: [
-      "让两个子节点样本数尽量相等",
-      "让子节点的加权不纯度（熵/基尼）下降最多",
-      "让树的深度最小",
-      "让特征值的方差最大"
+      "Make the two child nodes have as equal a number of samples as possible",
+      "Make the weighted impurity (entropy / Gini) of the child nodes drop the most",
+      "Make the tree's depth as small as possible",
+      "Make the variance of the feature values the largest"
     ],
     a: 1,
-    explain: "贪心地最大化纯度提升：信息增益 = 父节点熵 − 子节点加权熵（CART 用基尼，免去对数计算）。注意这是贪心算法，不保证全局最优树——全局最优决策树是 NP 完全问题。"
+    explain: "Greedily maximize the purity gain: information gain = parent-node entropy − weighted child-node entropy (CART uses Gini, avoiding the logarithm). Note this is a greedy algorithm and does not guarantee a globally optimal tree—finding the globally optimal decision tree is an NP-complete problem."
   },
   {
-    q: "随机森林在每次分裂时只考虑随机的 √d 个特征，目的是？",
+    q: "A random forest considers only a random subset of √d features at each split. What is the purpose?",
     opts: [
-      "加快训练速度（顺带的好处，不是目的）",
-      "降低单棵树的偏差",
-      "降低树与树之间的相关性 ρ，让取平均能更有效地压方差",
-      "防止特征泄露"
+      "To speed up training (an incidental benefit, not the purpose)",
+      "To reduce the bias of a single tree",
+      "To reduce the correlation ρ between trees, so that averaging can more effectively suppress variance",
+      "To prevent feature leakage"
     ],
     a: 2,
-    explain: "B 棵相关树平均后方差 = ρσ² + (1-ρ)σ²/B：第二项随 B 消失，瓶颈在 ρσ²。若所有树都先用同一个最强特征分裂，树高度相关、平均收益有限。随机特征子集强行制造多样性、压低 ρ——集成学习的核心洞见：多样性 > 个体强度。"
+    explain: "The variance after averaging B correlated trees = ρσ² + (1-ρ)σ²/B: the second term vanishes as B grows, and the bottleneck is ρσ². If all trees split on the same strongest feature first, the trees are highly correlated and the benefit of averaging is limited. A random feature subset forcibly creates diversity and lowers ρ—the core insight of ensemble learning: diversity > individual strength."
   },
   {
-    q: "梯度提升（Gradient Boosting）中每棵新树拟合的目标是？",
+    q: "In gradient boosting, what does each new tree fit?",
     opts: [
-      "原始标签 y",
-      "当前集成模型预测的损失负梯度（MSE 下恰好是残差）",
-      "上一棵树的叶子权重",
-      "随机扰动后的标签"
+      "The original label y",
+      "The negative gradient of the loss of the current ensemble's prediction (which under MSE is exactly the residual)",
+      "The leaf weights of the previous tree",
+      "The label after random perturbation"
     ],
     a: 1,
-    explain: "把模型输出 F(x) 当作可优化的「参数」，新树 ≈ 函数空间里的一步负梯度方向，故名「梯度」提升。MSE 的负梯度 = y−F(x) 即残差，所以入门叙事说「学残差」；换成交叉熵等其他损失，「学负梯度」的框架依然成立——这是它通用性的来源。"
+    explain: "Treating the model output F(x) as an optimizable 'parameter,' a new tree ≈ one step in the negative-gradient direction in function space, hence 'gradient' boosting. The negative gradient of MSE = y−F(x), i.e. the residual, so the introductory narrative says 'learn the residual'; switch to cross-entropy or another loss, and the 'learn the negative gradient' framework still holds—this is the source of its generality."
   },
   {
-    q: "SVM 对偶形式带来的两个关键性质是？",
+    q: "What two key properties does the SVM dual form bring?",
     opts: [
-      "训练更快 + 不需要标签",
-      "解只依赖支持向量 + 数据仅以内积形式出现（使核技巧成为可能）",
-      "保证零训练误差 + 自动特征选择",
-      "可以在线学习 + 输出概率"
+      "Faster training + no labels needed",
+      "The solution depends only on support vectors + the data appears only in inner-product form (making the kernel trick possible)",
+      "Guaranteed zero training error + automatic feature selection",
+      "Online learning + probability output"
     ],
     a: 1,
-    explain: "对偶解中大多数 α_i=0，只有间隔上/违反间隔的点（支持向量）参与定义边界；目标函数里数据只以 ⟨x_i,x_j⟩ 出现，替换成核函数 K(x_i,x_j) 即隐式升维——RBF 核对应无限维空间，在原空间画出任意弯曲边界。"
+    explain: "In the dual solution most α_i=0, and only the points on/violating the margin (the support vectors) participate in defining the boundary; in the objective the data appears only as ⟨x_i,x_j⟩, and replacing it with a kernel function K(x_i,x_j) implicitly raises the dimension—the RBF kernel corresponds to an infinite-dimensional space, drawing arbitrarily curved boundaries in the original space."
   },
   {
-    q: "在月牙（moons）数据上，逻辑回归准确率明显低于 kNN 和决策树，根本原因是？",
+    q: "On the two-moons (moons) data, logistic regression's accuracy is clearly lower than kNN and the decision tree. What is the root cause?",
     opts: [
-      "逻辑回归的学习率没调好",
-      "逻辑回归的假设空间只含线性决策边界，而月牙需要弯曲边界",
-      "逻辑回归需要更多训练数据",
-      "kNN 和决策树有更好的损失函数"
+      "Logistic regression's learning rate wasn't tuned well",
+      "Logistic regression's hypothesis space contains only linear decision boundaries, while moons requires a curved boundary",
+      "Logistic regression needs more training data",
+      "kNN and the decision tree have better loss functions"
     ],
     a: 1,
-    explain: "这是假设空间（第 1 章概念）的限制，不是优化问题——再怎么训练，直线就是分不开两个月牙。解决思路有三条：手工造非线性特征（x²、xy）、核方法（隐式升维）、或让模型自己学特征——第三条路就是下一章的神经网络。"
+    explain: "This is a limitation of the hypothesis space (a Chapter 1 concept), not an optimization problem—no matter how much you train, a straight line simply cannot separate the two moons. There are three ways out: hand-craft nonlinear features (x², xy), kernel methods (implicitly raising the dimension), or let the model learn the features itself—the third road is the neural network of the next chapter."
   }
 ];
 </script>

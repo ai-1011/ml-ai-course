@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>第 6 章 · Transformer 架构深度解析 — 潜空间实验室</title>
+<title>Chapter 6 · A Deep Dive into the Transformer Architecture — Latent Space Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -18,63 +18,64 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
 <nav class="topbar"><div class="topbar-inner">
   <span class="brand">latent-space-lab</span>
   <span class="spacer"></span>
-  <a href="../progress.html">~/学习进度</a>
-  <a href="../index.html">~/课程主页</a>
+  <a href="../zh/chapters/06-transformer.html" class="lang-switch">中文</a>
+  <a href="../progress.html">~/progress</a>
+  <a href="../index.html">~/home</a>
 </div></nav>
 
 <div class="container">
-  <p class="subtitle" style="margin-top:48px">chapter 06 / transformer · 全课程最重要的一章 · 预计学习时间 180-240 分钟</p>
-  <h1>Transformer<br><em>只要</em>注意力</h1>
+  <p class="subtitle" style="margin-top:48px">chapter 06 / transformer · the single most important chapter of the course · estimated study time 180-240 min</p>
+  <h1>Transformer<br>Attention Is <em>All</em> You Need</h1>
 
   <div class="audio-card bbox">
     <span class="a-icon">🎙️</span>
     <div>
-      <div class="a-label">AUDIO // 本章语音导读</div>
+      <div class="a-label">AUDIO // Chapter audio guide</div>
       <audio controls preload="none" src="../audio/06-intro.m4a"></audio>
     </div>
   </div>
 
   <div class="toc">
-    <div class="toc-title">本章目录</div>
+    <div class="toc-title">Chapter Contents</div>
     <ol>
-      <li><a href="#sec1">三步改造：从 Bahdanau 到 Self-Attention</a></li>
-      <li><a href="#sec2">缩放点积注意力与 √d 的推导</a></li>
-      <li><a href="#sec3">因果掩码：GPT 之所以是 GPT</a></li>
-      <li><a href="#sec4">交互实验室：自注意力步进计算器</a></li>
-      <li><a href="#sec5">多头注意力：并行的视角</a></li>
-      <li><a href="#sec6">位置编码：从正弦到 RoPE</a></li>
-      <li><a href="#sec7">FFN、归一化与残差：组装一个 GPT 块</a></li>
-      <li><a href="#sec8">数参数：亲手验证 GPT-2 的 124M</a></li>
-      <li><a href="#sec9">代码实战：~60 行写出 GPT 的心脏</a></li>
-      <li><a href="#sec10">章节测验</a></li>
+      <li><a href="#sec1">Three modifications: from Bahdanau to Self-Attention</a></li>
+      <li><a href="#sec2">Scaled dot-product attention and the derivation of √d</a></li>
+      <li><a href="#sec3">The causal mask: what makes GPT a GPT</a></li>
+      <li><a href="#sec4">Interactive lab: a step-by-step self-attention calculator</a></li>
+      <li><a href="#sec5">Multi-head attention: parallel perspectives</a></li>
+      <li><a href="#sec6">Positional encoding: from sinusoids to RoPE</a></li>
+      <li><a href="#sec7">FFN, normalization, and residuals: assembling a GPT block</a></li>
+      <li><a href="#sec8">Counting parameters: verifying GPT-2's 124M by hand</a></li>
+      <li><a href="#sec9">Code in practice: writing the heart of GPT in ~60 lines</a></li>
+      <li><a href="#sec10">Chapter quiz</a></li>
     </ol>
   </div>
 
-  <h2 id="sec1">三步改造：从 Bahdanau 到 Self-Attention</h2>
-  <p>第 5 章结尾我们把注意力重述为「可微分软检索」：query 找 key，按相关度取 value。2017 年的《Attention Is All You Need》做了三步看似简单的改造，然后<strong>把 RNN 整个扔掉了</strong>：</p>
+  <h2 id="sec1">Three modifications: from Bahdanau to Self-Attention</h2>
+  <p>At the end of Chapter 5 we recast attention as "differentiable soft retrieval": a query finds keys and pulls values weighted by relevance. The 2017 paper <em>Attention Is All You Need</em> made three deceptively simple modifications and then <strong>threw the RNN out entirely</strong>:</p>
   <ul>
-    <li><strong>① 自己查自己</strong>：不再是解码器查编码器——同一个序列内部互查。「垫子」的表示由「猫」「坐」「在」共同塑造。上下文化不再依赖循环传递。</li>
-    <li><strong>② Q/K/V 三权分立</strong>：Bahdanau 里 $\mathbf{h}_j$ 既当 key 又当 value；现在每个 token 的向量 $\mathbf{x}$ 经三个<strong>独立可学习</strong>的投影分饰三角：$\mathbf{q} = W_Q\mathbf{x}$（我在找什么）、$\mathbf{k} = W_K\mathbf{x}$（我能被什么找到）、$\mathbf{v} = W_V\mathbf{x}$（找到我能带走什么）。「被检索的方式」与「提供的内容」解耦。</li>
-    <li><strong>③ 打分从 MLP 简化为点积</strong>：$e_{ij} = \mathbf{q}_i^\top \mathbf{k}_j$——整个序列的全部分数变成一个矩阵乘 $QK^\top$，GPU 的最爱。</li>
+    <li><strong>① Query yourself</strong>: no longer the decoder querying the encoder—instead, a single sequence queries itself internally. The representation of "mat" is shaped jointly by "cat," "sat," and "on." Contextualization no longer relies on recurrent propagation.</li>
+    <li><strong>② Separation of powers: Q/K/V</strong>: in Bahdanau, $\mathbf{h}_j$ served as both key and value; now each token's vector $\mathbf{x}$ passes through three <strong>independently learnable</strong> projections that play three roles: $\mathbf{q} = W_Q\mathbf{x}$ (what am I looking for), $\mathbf{k} = W_K\mathbf{x}$ (what can find me), $\mathbf{v} = W_V\mathbf{x}$ (what do I hand over once found). "How I am retrieved" is decoupled from "what content I provide."</li>
+    <li><strong>③ Scoring simplified from an MLP to a dot product</strong>: $e_{ij} = \mathbf{q}_i^\top \mathbf{k}_j$—all the scores across the entire sequence become a single matrix multiplication $QK^\top$, the GPU's favorite.</li>
   </ul>
-  <p>收益是结构性的：RNN 中位置 1 的信息要走 $n$ 步才能影响位置 $n$（第 5 章的指数衰减就发生在路上），self-attention 中<strong>任意两位置一步直达</strong>；RNN 必须串行等 $\mathbf{h}_{t-1}$，self-attention 的所有位置<strong>同时计算</strong>。代价是 $O(n^2)$——第 5 章思考题的答案，第 9 章 KV cache 的起点。</p>
+  <p>The payoff is structural: in an RNN, information at position 1 must travel $n$ steps to affect position $n$ (Chapter 5's exponential decay happens along the way); in self-attention <strong>any two positions are one step apart</strong>. An RNN must wait serially for $\mathbf{h}_{t-1}$; self-attention computes <strong>all positions simultaneously</strong>. The price is $O(n^2)$—the answer to Chapter 5's exercise, and the starting point for the KV cache in Chapter 9.</p>
 
-  <h2 id="sec2">缩放点积注意力与 √d 的推导</h2>
+  <h2 id="sec2">Scaled dot-product attention and the derivation of √d</h2>
   $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$$
-  <p>那个 $\sqrt{d_k}$ 是论文里唯一的「魔法常数」，值得把推导走完。设 $\mathbf{q}, \mathbf{k}$ 的各分量独立、均值 0、方差 1，点积 $\mathbf{q}^\top\mathbf{k} = \sum_{i=1}^{d_k} q_i k_i$ 是 $d_k$ 个独立项之和：</p>
+  <p>That $\sqrt{d_k}$ is the paper's only "magic constant," and it is worth working the derivation through. Assume the components of $\mathbf{q}, \mathbf{k}$ are independent, with mean 0 and variance 1. The dot product $\mathbf{q}^\top\mathbf{k} = \sum_{i=1}^{d_k} q_i k_i$ is a sum of $d_k$ independent terms:</p>
   $$\mathbb{E}[\mathbf{q}^\top\mathbf{k}] = 0, \qquad \text{Var}(\mathbf{q}^\top\mathbf{k}) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = d_k$$
-  <p>即点积的典型幅度是 $\sqrt{d_k}$。$d_k = 128$ 时分数动辄 ±11，softmax 里 $e^{11}$ 与 $e^{-11}$ 相差 $10^9$ 倍——输出饱和成 one-hot。回忆第 2 章：softmax 饱和处梯度趋零，注意力学不动。除以 $\sqrt{d_k}$ 把方差归一回 1，softmax 工作在梯度健康的区间。<strong>整个 Transformer 的设计哲学缩影：每个组件都为「梯度能顺畅流动」服务。</strong></p>
+  <p>That is, the typical magnitude of the dot product is $\sqrt{d_k}$. When $d_k = 128$, scores easily reach ±11, and inside the softmax $e^{11}$ and $e^{-11}$ differ by a factor of $10^9$—the output saturates into a one-hot. Recall Chapter 2: where the softmax saturates, gradients vanish and attention can no longer learn. Dividing by $\sqrt{d_k}$ normalizes the variance back to 1, keeping the softmax in a region where gradients stay healthy. <strong>This is a microcosm of the entire Transformer's design philosophy: every component serves the goal of "letting gradients flow smoothly."</strong></p>
 
-  <h2 id="sec3">因果掩码：GPT 之所以是 GPT</h2>
-  <p>语言模型的训练目标（第 7 章主角）是预测下一个词，那么位置 $i$ 绝不能看见位置 $j > i$——否则就是抄答案。实现得粗暴而高效：在 softmax 之前把上三角全部设为 $-\infty$，softmax 后这些位置权重精确为 0。</p>
-  <div class="insight">因果掩码买一送一地解决了第 5 章的教师强制效率问题：一句 1000 词的训练文本，<strong>1000 个「预测下一词」的训练任务在一次前向中并行完成</strong>——位置 i 的输出只依赖 ≤i 的输入，天然互不干扰。RNN 要串行 1000 步的事，Transformer 一步矩阵乘搞定。「训练并行 + 推理串行」这个不对称是 LLM 的宿命结构：训练吃满 GPU，推理逐 token 挤牙膏——第 9 章的全部工程问题（KV cache、推测解码）都源于此。</div>
+  <h2 id="sec3">The causal mask: what makes GPT a GPT</h2>
+  <p>The training objective of a language model (the star of Chapter 7) is to predict the next word, so position $i$ must never see position $j > i$—otherwise it is just copying the answer. The implementation is crude but efficient: before the softmax, set the entire upper triangle to $-\infty$, and after the softmax those positions have weight exactly 0.</p>
+  <div class="insight">The causal mask solves Chapter 5's teacher-forcing efficiency problem as a two-for-one bonus: in a 1000-word training text, <strong>1000 "predict the next word" training tasks are completed in parallel within a single forward pass</strong>—the output at position i depends only on inputs ≤i, so they naturally do not interfere with one another. What an RNN must do in 1000 serial steps, the Transformer accomplishes in one matrix multiplication. This asymmetry of "parallel training + serial inference" is the destined structure of LLMs: training saturates the GPU, while inference squeezes out one token at a time—every engineering problem in Chapter 9 (KV cache, speculative decoding) stems from it.</div>
 
-  <h2 id="sec4">交互实验室：自注意力步进计算器</h2>
-  <p>5 个 token、$d{=}4$ 的玩具尺寸，但计算是真的（矩阵就是真 $QK^\top$）。<strong>必做实验：① 按「下一步」走完五个阶段</strong>，每一步对照 §2 的公式；<strong>② 在阶段③④来回切换「因果掩码」开关</strong>——看右上三角从 −∞ 到有值、softmax 行分布如何重排（关掉掩码就是 BERT 式双向注意力）；<strong>③ 在阶段④数一数</strong>：第一行为什么永远是 1.00？（「猫」只能看自己）。</p>
+  <h2 id="sec4">Interactive lab: a step-by-step self-attention calculator</h2>
+  <p>A toy size of 5 tokens with $d{=}4$, but the computation is real (the matrices really are $QK^\top$). <strong>Required experiments: ① walk through all five stages with "Next step,"</strong> checking each step against the formula in §2; <strong>② toggle the "causal mask" switch back and forth at stages ③④</strong>—watch the upper-right triangle go from −∞ to having values, and how the softmax row distributions reshuffle (turning the mask off gives BERT-style bidirectional attention); <strong>③ count at stage ④</strong>: why is the first row always 1.00? ("cat" can only see itself).</p>
 
   <div class="playground bbox">
     <h4>self-attention.step_by_step</h4>
-    <p class="pg-hint">真实计算：E(5×4) → Q,K,V → 五个阶段。绿色深浅=数值热度，红色=被掩码。</p>
+    <p class="pg-hint">Real computation: E(5×4) → Q,K,V → five stages. Green intensity = value heat, red = masked.</p>
     <div id="sa-lab"></div>
   </div>
 
@@ -82,15 +83,15 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
     <span class="v-tag">VIDEO 01</span>
     <div class="video-frame" data-yt="wjZofJX0v4M"></div>
     <div class="video-meta">
-      <div class="v-title">But what is a GPT?（GPT 到底是什么 · Transformer 可视化上集）</div>
-      <div class="v-author">3Blue1Brown · 深度学习系列 第5集 <span class="v-duration">27:14</span></div>
+      <div class="v-title">But what is a GPT? (Transformer visualization, part 1)</div>
+      <div class="v-author">3Blue1Brown · Deep Learning series, episode 5 <span class="v-duration">27:14</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南</summary>
+      <summary>Viewing guide</summary>
       <ul>
-        <li><span class="ts">06:50</span> 词嵌入与高维语义空间——「方向编码语义」的可视化。</li>
-        <li><span class="ts">15:30</span> 整体数据流：embedding → 多层 attention+MLP → unembedding，先建立全局地图。</li>
-        <li><span class="ts">20:00</span> 最后一层输出如何变成下一词的概率分布（softmax+温度，第三次回扣）。</li>
+        <li><span class="ts">06:50</span> Word embeddings and high-dimensional semantic space—a visualization of "directions encode meaning."</li>
+        <li><span class="ts">15:30</span> The overall data flow: embedding → multiple layers of attention+MLP → unembedding; build the global map first.</li>
+        <li><span class="ts">20:00</span> How the final layer's output becomes the probability distribution of the next word (softmax + temperature, a third callback).</li>
       </ul>
     </details>
   </div>
@@ -99,76 +100,76 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, options: {
     <span class="v-tag">VIDEO 02</span>
     <div class="video-frame" data-yt="eMlx5fFNoYc"></div>
     <div class="video-meta">
-      <div class="v-title">Attention in transformers, visually explained（注意力机制可视化 · 下集）</div>
-      <div class="v-author">3Blue1Brown · 深度学习系列 第6集 <span class="v-duration">26:10</span></div>
+      <div class="v-title">Attention in transformers, visually explained (part 2)</div>
+      <div class="v-author">3Blue1Brown · Deep Learning series, episode 6 <span class="v-duration">26:10</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南 · 与本章 §1-§3 精确对应</summary>
+      <summary>Viewing guide · maps precisely onto §1-§3 of this chapter</summary>
       <ul>
-        <li><span class="ts">04:30</span> Q/K 点积如何度量「相关」——实验室阶段①的动画版。</li>
-        <li><span class="ts">11:00</span> 因果掩码与 −∞——阶段③。</li>
-        <li><span class="ts">16:00</span> value 向量的加权搬运——阶段⑤「信息从名词流向代词」的著名例子。</li>
-        <li><span class="ts">22:00</span> 多头注意力：128 维子空间里的 96 个并行视角——衔接 §5。</li>
+        <li><span class="ts">04:30</span> How the Q/K dot product measures "relevance"—the animated version of the lab's stage ①.</li>
+        <li><span class="ts">11:00</span> The causal mask and −∞—stage ③.</li>
+        <li><span class="ts">16:00</span> The weighted transport of value vectors—stage ⑤'s famous example of "information flowing from a noun to a pronoun."</li>
+        <li><span class="ts">22:00</span> Multi-head attention: 96 parallel perspectives across 128-dimensional subspaces—leading into §5.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec5">多头注意力：并行的视角</h2>
-  <p>一次注意力只能学一种「相关性」——但「垫子」需要同时关注语法主语（猫）、空间关系（上）、修饰结构。解法：把 $d$ 维空间切成 $h$ 份，每份独立做注意力，最后拼接再投影：</p>
+  <h2 id="sec5">Multi-head attention: parallel perspectives</h2>
+  <p>A single attention can only learn one kind of "relevance"—but "mat" needs to attend simultaneously to the grammatical subject (cat), the spatial relation (on), and the modifying structure. The solution: split the $d$-dimensional space into $h$ parts, do attention independently in each, then concatenate and project:</p>
   $$\text{head}_i = \text{Attention}(XW_Q^{(i)},\, XW_K^{(i)},\, XW_V^{(i)}), \qquad \text{MHA}(X) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\, W_O$$
-  <p>每个头在 $d_k = d/h$ 的子空间工作（GPT-2：$d{=}768, h{=}12, d_k{=}64$），总计算量与单头相同——<strong>免费的多视角</strong>。可解释性研究（Anthropic 的工作，附录信息源有链接）确实找到了分工明确的头：专盯前一个词的、追踪括号配对的、把宾语信息搬给动词的「归纳头」……当然也有大量冗余头（可被剪枝）。</p>
+  <p>Each head works in a $d_k = d/h$ subspace (GPT-2: $d{=}768, h{=}12, d_k{=}64$), and the total computation is the same as a single head—<strong>multiple perspectives for free</strong>. Interpretability research (Anthropic's work, linked in the appendix's sources) has indeed found heads with clear divisions of labor: ones that fixate on the previous word, ones that track bracket matching, "induction heads" that carry object information over to the verb… and, of course, plenty of redundant heads (which can be pruned).</p>
 
-  <h2 id="sec6">位置编码：从正弦到 RoPE</h2>
-  <p>纯注意力有个致命盲点：它是<strong>集合运算</strong>——把输入顺序打乱，输出跟着同样打乱（置换等变），「猫坐垫子」和「垫子坐猫」在它眼里没有区别。必须人为注入位置信息：</p>
+  <h2 id="sec6">Positional encoding: from sinusoids to RoPE</h2>
+  <p>Pure attention has a fatal blind spot: it is a <strong>set operation</strong>—shuffle the input order and the output shuffles the same way (permutation-equivariant); "cat sat mat" and "mat sat cat" look identical to it. Positional information must be injected by hand:</p>
   <ul>
-    <li><strong>正弦位置编码</strong>（原论文）：位置 $p$ 的第 $2i$ 维加 $\sin(p / 10000^{2i/d})$、第 $2i{+}1$ 维加 $\cos(\cdot)$——不同维度是不同波长的「刻度尺」，从词级到段落级。无参数、理论上可外推。</li>
-    <li><strong>可学习绝对位置嵌入</strong>（GPT-2/BERT）：每个位置一个可训练向量，简单有效，但训练时见过 1024 就死在 1025。</li>
-    <li><strong>RoPE 旋转位置编码</strong>（苏剑林 2021，附录信息源里「科学空间」的招牌工作）：现代 LLM（LLaMA/Qwen/DeepSeek……）的标配。思想优美：把 $\mathbf{q}, \mathbf{k}$ 的每对相邻维度视为复平面上的一个点，按位置 $m$ 旋转角度 $m\theta_i$。关键性质——旋转后的点积只依赖<strong>相对位置</strong>：
+    <li><strong>Sinusoidal positional encoding</strong> (the original paper): for position $p$, add $\sin(p / 10000^{2i/d})$ to dimension $2i$ and $\cos(\cdot)$ to dimension $2i{+}1$—different dimensions are "rulers" of different wavelengths, from the word level to the paragraph level. Parameter-free and, in theory, extrapolatable.</li>
+    <li><strong>Learned absolute positional embeddings</strong> (GPT-2/BERT): one trainable vector per position, simple and effective, but a model that only saw 1024 during training dies at 1025.</li>
+    <li><strong>RoPE rotary positional encoding</strong> (Jianlin Su, 2021, the signature work of "Scientific Spaces" in the appendix's sources): standard equipment in modern LLMs (LLaMA/Qwen/DeepSeek…). The idea is elegant: treat each pair of adjacent dimensions of $\mathbf{q}, \mathbf{k}$ as a point on the complex plane, and rotate it by angle $m\theta_i$ according to position $m$. The key property—after rotation, the dot product depends only on <strong>relative position</strong>:
     $$\langle R_m\mathbf{q},\, R_n\mathbf{k} \rangle = \langle \mathbf{q},\, R_{n-m}\mathbf{k} \rangle$$
-    「相隔 5 个词」在序列哪里都是同一种几何关系。绝对位置的形式、相对位置的实质，且不加任何参数。长上下文扩展技术（NTK 插值、YaRN）都建立在调整 RoPE 频率的基础上——第 7 章再会。</li>
+    "Five words apart" is the same geometric relationship anywhere in the sequence. The form of absolute position, the substance of relative position, and not a single added parameter. Long-context extension techniques (NTK interpolation, YaRN) are all built on adjusting RoPE's frequencies—more on this in Chapter 7.</li>
   </ul>
 
-  <h2 id="sec7">FFN、归一化与残差：组装一个 GPT 块</h2>
-  <p>注意力负责<strong>搬运信息</strong>（token 之间），还需要一个组件<strong>加工信息</strong>（token 内部）：前馈网络 FFN，对每个位置独立地做两层 MLP，中间扩到 $4d$：</p>
+  <h2 id="sec7">FFN, normalization, and residuals: assembling a GPT block</h2>
+  <p>Attention is responsible for <strong>transporting information</strong> (between tokens), but we still need a component to <strong>process information</strong> (within a token): the feed-forward network (FFN), which independently applies a two-layer MLP to each position, expanding to $4d$ in the middle:</p>
   $$\text{FFN}(\mathbf{x}) = W_2\, \text{GELU}(W_1 \mathbf{x}), \qquad W_1: d \to 4d, \quad W_2: 4d \to d$$
-  <p>它占了 Transformer 约 2/3 的参数，可解释性研究视其为模型的「键值存储」——事实知识主要存在这里。现代 LLM 用 SwiGLU 变体（第 3 章激活函数表的最后一行）。把全部零件装进一个块（Pre-LN 结构，先归一化再进子层——比原论文的 Post-LN 训练稳定得多，深层不需要 warmup 魔法）：</p>
-  <pre><code>x = x + MHA(LayerNorm(x))     # 子层1：注意力 + 残差
-x = x + FFN(LayerNorm(x))     # 子层2：前馈 + 残差</code></pre>
-  <p>两条残差连接正是第 4 章的 $y = F(x) + x$——<strong>GPT 就是一摞（修了梯度高速公路的）残差块</strong>，加上底部的 token embedding 和顶部的 lm_head（GPT-2 里两者权重共享，省一半嵌入参数）。整体架构在你眼前完整了：</p>
-  <pre><code>tokens → Embedding(+位置) → [GPT Block] × L → LayerNorm → lm_head → 下一词概率</code></pre>
+  <p>It accounts for about 2/3 of the Transformer's parameters, and interpretability research views it as the model's "key-value store"—factual knowledge is stored mainly here. Modern LLMs use the SwiGLU variant (the last row of Chapter 3's activation-function table). Assemble all the parts into a single block (the Pre-LN structure, normalizing before entering the sublayer—far more stable to train than the original paper's Post-LN, with no warmup magic needed even at great depth):</p>
+  <pre><code>x = x + MHA(LayerNorm(x))     # sublayer 1: attention + residual
+x = x + FFN(LayerNorm(x))     # sublayer 2: feed-forward + residual</code></pre>
+  <p>Those two residual connections are exactly Chapter 4's $y = F(x) + x$—<strong>GPT is just a stack of residual blocks (with the gradient highway paved)</strong>, plus the token embedding at the bottom and the lm_head at the top (in GPT-2 the two share weights, saving half the embedding parameters). The full architecture is now complete before your eyes:</p>
+  <pre><code>tokens → Embedding(+position) → [GPT Block] × L → LayerNorm → lm_head → next-word probability</code></pre>
 
-  <h2 id="sec8">数参数：亲手验证 GPT-2 的 124M</h2>
-  <p>读懂任何 LLM 配置表的基本功。每个块：注意力 $W_Q, W_K, W_V, W_O$ 各 $d^2$ → $4d^2$；FFN 两个矩阵 $d \times 4d$ → $8d^2$。合计每块 $12d^2$，于是著名的速算公式：</p>
-  $$\text{非嵌入参数} \approx 12\, L\, d^2$$
-  <p>验证 GPT-2 small（$L{=}12, d{=}768$，词表 50257）：块参数 $12 \times 12 \times 768^2 \approx 85\text{M}$，嵌入 $50257 \times 768 \approx 38.6\text{M}$（与 lm_head 共享），合计 $\approx 124\text{M}$ ✓。同一个公式套 LLaMA-2 7B（$L{=}32, d{=}4096$）：$12 \times 32 \times 4096^2 \approx 6.4\text{B}$，加嵌入正是 ~7B。<strong>以后看到任何「xB 模型」，你都能反推它的骨架。</strong></p>
+  <h2 id="sec8">Counting parameters: verifying GPT-2's 124M by hand</h2>
+  <p>The basic skill for reading any LLM configuration table. Per block: attention $W_Q, W_K, W_V, W_O$ are each $d^2$ → $4d^2$; the FFN's two matrices are $d \times 4d$ → $8d^2$. That totals $12d^2$ per block, giving the famous quick-estimate formula:</p>
+  $$\text{non-embedding parameters} \approx 12\, L\, d^2$$
+  <p>Verify GPT-2 small ($L{=}12, d{=}768$, vocabulary 50257): block parameters $12 \times 12 \times 768^2 \approx 85\text{M}$, embedding $50257 \times 768 \approx 38.6\text{M}$ (shared with lm_head), totaling $\approx 124\text{M}$ ✓. Apply the same formula to LLaMA-2 7B ($L{=}32, d{=}4096$): $12 \times 32 \times 4096^2 \approx 6.4\text{B}$, plus embedding gives exactly ~7B. <strong>From now on, whenever you see an "xB model," you can work backward to its skeleton.</strong></p>
 
-  <h2 id="sec9">代码实战：~60 行写出 GPT 的心脏</h2>
-  <span class="code-label">python · minimal_gpt_block.py（nanoGPT 风格精简版）</span>
+  <h2 id="sec9">Code in practice: writing the heart of GPT in ~60 lines</h2>
+  <span class="code-label">python · minimal_gpt_block.py (nanoGPT-style condensed version)</span>
   <pre><code>import torch, torch.nn as nn, torch.nn.functional as F
 
 class CausalSelfAttention(nn.Module):
     def __init__(self, d, h, n_max=1024):
         super().__init__()
         self.h, self.dk = h, d // h
-        self.qkv = nn.Linear(d, 3 * d)          # Q,K,V 一次投影
+        self.qkv = nn.Linear(d, 3 * d)          # Q,K,V in one projection
         self.proj = nn.Linear(d, d)             # W_O
         mask = torch.tril(torch.ones(n_max, n_max))
-        self.register_buffer('mask', mask)      # 下三角=可见
+        self.register_buffer('mask', mask)      # lower triangle = visible
 
     def forward(self, x):
         B, N, d = x.shape
         q, k, v = self.qkv(x).chunk(3, dim=-1)
-        # 拆多头：(B, N, d) → (B, h, N, dk)
+        # split into heads: (B, N, d) → (B, h, N, dk)
         q, k, v = (t.view(B, N, self.h, self.dk).transpose(1, 2) for t in (q, k, v))
-        att = (q @ k.transpose(-2, -1)) / self.dk ** 0.5          # ② 缩放点积
-        att = att.masked_fill(self.mask[:N, :N] == 0, float('-inf'))  # ③ 因果掩码
-        att = F.softmax(att, dim=-1)                              # ④ 注意力权重
-        y = att @ v                                               # ⑤ 加权搬运
-        y = y.transpose(1, 2).contiguous().view(B, N, d)          # 拼回 (B, N, d)
+        att = (q @ k.transpose(-2, -1)) / self.dk ** 0.5          # ② scaled dot product
+        att = att.masked_fill(self.mask[:N, :N] == 0, float('-inf'))  # ③ causal mask
+        att = F.softmax(att, dim=-1)                              # ④ attention weights
+        y = att @ v                                               # ⑤ weighted transport
+        y = y.transpose(1, 2).contiguous().view(B, N, d)          # reassemble to (B, N, d)
         return self.proj(y)
 
 class Block(nn.Module):
-    """一个完整的 GPT 块：你正在读的所有 LLM 都是它的 L 次重复"""
+    """A complete GPT block: every LLM you're reading about is this, repeated L times"""
     def __init__(self, d=768, h=12):
         super().__init__()
         self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
@@ -177,149 +178,149 @@ class Block(nn.Module):
             nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
 
     def forward(self, x):
-        x = x + self.attn(self.ln1(x))   # Pre-LN + 残差（第 4 章的高速公路）
+        x = x + self.attn(self.ln1(x))   # Pre-LN + residual (Chapter 4's highway)
         x = x + self.ffn(self.ln2(x))
         return x
 
-x = torch.randn(2, 10, 768)              # batch=2, 10 个 token
+x = torch.randn(2, 10, 768)              # batch=2, 10 tokens
 print(Block()(x).shape)                  # → (2, 10, 768)
 print(sum(p.numel() for p in Block().parameters()) / 1e6, 'M')  # ≈ 7.1M ≈ 12d²/1e6 ✓</code></pre>
 
-  <p>压轴大餐：Karpathy 用 3.5 小时从空文件写出完整可训练的 GPT（含数据加载、训练循环、采样生成）。<strong>这是全课程唯一标注「必须跟写」的视频</strong>——写完它，你对 LLM 的理解将从「读过推导」变成「亲手造过」：</p>
+  <p>The grand finale: Karpathy writes a complete, trainable GPT from an empty file in 3.5 hours (including data loading, the training loop, and sampling/generation). <strong>This is the only video in the entire course marked "you must code along"</strong>—after you finish it, your understanding of LLMs will shift from "I've read the derivation" to "I've built one with my own hands":</p>
 
   <div class="video-card bbox">
-    <span class="v-tag">VIDEO 03 · 全课程必跟写</span>
+    <span class="v-tag">VIDEO 03 · code along, mandatory for the whole course</span>
     <div class="video-frame" data-yt="kCc8FmEb1nY"></div>
     <div class="video-meta">
       <div class="v-title">Let's build GPT: from scratch, in code, spelled out</div>
-      <div class="v-author">Andrej Karpathy · Zero to Hero 第7集 <span class="v-duration">1:56:20</span></div>
+      <div class="v-author">Andrej Karpathy · Zero to Hero, episode 7 <span class="v-duration">1:56:20</span></div>
     </div>
     <details class="video-guide" open>
-      <summary>观看指南 · 建议分 3 次完成，每次跟写 40 分钟</summary>
+      <summary>Viewing guide · suggest doing it in 3 sessions, coding along 40 minutes each</summary>
       <ul>
-        <li><span class="ts">00:00</span> 字符级 tokenizer 与 bigram 基线——先有一个能跑的最差模型。</li>
-        <li><span class="ts">42:00</span> 自注意力的「数学技巧」：用下三角矩阵乘法实现历史平均——掩码的另一种发现路径。</li>
-        <li><span class="ts">1:11:00</span> 单头→多头→FFN→残差+LayerNorm，与本章 §5-§7 逐节对应。</li>
-        <li><span class="ts">1:42:00</span> 放大模型、训练、采样——见证 loss 下降与生成质量的肉眼可见的提升。</li>
+        <li><span class="ts">00:00</span> A character-level tokenizer and a bigram baseline—first get a worst-case model that runs.</li>
+        <li><span class="ts">42:00</span> The "mathematical trick" of self-attention: using lower-triangular matrix multiplication to compute a historical average—another path to discovering the mask.</li>
+        <li><span class="ts">1:11:00</span> Single head → multi-head → FFN → residual + LayerNorm, mapping section by section onto §5-§7 of this chapter.</li>
+        <li><span class="ts">1:42:00</span> Scaling up the model, training, sampling—witness the loss drop and the visible improvement in generation quality.</li>
       </ul>
     </details>
   </div>
 
-  <h2 id="sec10">章节测验</h2>
+  <h2 id="sec10">Chapter quiz</h2>
   <div class="quiz" data-quiz-id="ch6"></div>
 
   <div class="chapter-nav">
-    <a href="05-sequence-models.html"><div class="nav-label">◀ PREV</div><div class="nav-title">第 5 章 · 序列模型与注意力的诞生</div></a>
-    <a href="07-llm-pretraining.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">第 7 章 · 大语言模型 I：预训练（迭代中…）</div></a>
+    <a href="05-sequence-models.html"><div class="nav-label">◀ PREV</div><div class="nav-title">Chapter 5 · Sequence models and the birth of attention</div></a>
+    <a href="07-llm-pretraining.html" class="next"><div class="nav-label">NEXT ▶</div><div class="nav-title">Chapter 7 · Large Language Models I: Pretraining (in progress…)</div></a>
   </div>
 </div>
 
 <script>
 window.QUIZ_DATA = [
   {
-    q: "self-attention 相比 RNN 的两大结构性优势是？",
+    q: "What are self-attention's two structural advantages over the RNN?",
     opts: [
-      "参数更少 + 不需要位置信息",
-      "任意两位置一步直达（最长梯度路径 O(1)）+ 全部位置可并行计算（训练吃满 GPU）",
-      "不需要归一化 + 不需要残差",
-      "天然防止过拟合 + 不需要大数据"
+      "Fewer parameters + no need for positional information",
+      "Any two positions are one step apart (longest gradient path O(1)) + all positions can be computed in parallel (training saturates the GPU)",
+      "No need for normalization + no need for residuals",
+      "Naturally prevents overfitting + no need for large data"
     ],
     a: 1,
-    explain: "RNN 的信息要走 n 步（梯度指数衰减就发生在路上）且必须串行。self-attention 用 O(n²) 的计算换来 O(1) 的信息距离和完全并行——scaling 时代最划算的交易。"
+    explain: "An RNN's information must travel n steps (gradient exponential decay happens along the way) and must run serially. Self-attention trades O(n²) computation for O(1) information distance and full parallelism—the best deal of the scaling era."
   },
   {
-    q: "÷√d_k 的必要性来自哪个统计事实？",
+    q: "The necessity of ÷√d_k comes from which statistical fact?",
     opts: [
-      "点积的均值随 d_k 增长",
-      "独立分量点积的方差 = d_k，分数幅度 ~√d_k，过大导致 softmax 饱和、梯度归零",
-      "GPU 不支持大数值",
-      "softmax 要求输入小于 1"
+      "The mean of the dot product grows with d_k",
+      "The variance of a dot product of independent components = d_k, so the score magnitude is ~√d_k; too large causes softmax saturation and vanishing gradients",
+      "GPUs don't support large numbers",
+      "softmax requires inputs less than 1"
     ],
     a: 1,
-    explain: "Var(q·k)=Σ Var(q_i k_i)=d_k。d_k=128 时分数 ±11 量级，e^22 的比值让 softmax 输出 one-hot——回忆第 2 章：softmax 饱和处梯度趋零。除以 √d_k 把方差归一回 1。"
+    explain: "Var(q·k)=Σ Var(q_i k_i)=d_k. At d_k=128 scores are on the order of ±11, and the ratio e^22 drives the softmax output to one-hot—recall Chapter 2: where the softmax saturates, gradients vanish. Dividing by √d_k normalizes the variance back to 1."
   },
   {
-    q: "因果掩码在训练时的「买一送一」是指？",
+    q: "What does the causal mask's \"two-for-one\" during training refer to?",
     opts: [
-      "减少了参数量",
-      "一句 n 词的文本中，n 个「预测下一词」任务在一次前向中并行完成且互不泄露",
-      "避免了过拟合",
-      "省去了位置编码"
+      "It reduces the parameter count",
+      "In a text of n words, n \"predict the next word\" tasks are completed in parallel within a single forward pass without leaking to one another",
+      "It avoids overfitting",
+      "It removes the need for positional encoding"
     ],
     a: 1,
-    explain: "位置 i 的输出只依赖 ≤i 的输入，所以每个位置都是一个独立合法的训练样本。RNN 串行 n 步的事变成一次矩阵乘——LLM 能在万亿 token 上训练，工程上全靠这个并行性。"
+    explain: "The output at position i depends only on inputs ≤i, so every position is an independent, valid training sample. What an RNN does in n serial steps becomes one matrix multiplication—LLMs can train on trillions of tokens precisely because of this parallelism."
   },
   {
-    q: "Q、K、V 三个独立投影的设计意图，最准确的是？",
+    q: "What is the most accurate design intent behind the three independent projections Q, K, V?",
     opts: [
-      "增加参数量提升容量",
-      "解耦三种角色：寻找什么（Q）、如何被找到（K）、被找到后提供什么内容（V）",
-      "三个矩阵可以并行计算",
-      "防止梯度消失"
+      "Adding parameters to increase capacity",
+      "Decoupling three roles: what to look for (Q), how to be found (K), and what content to provide once found (V)",
+      "The three matrices can be computed in parallel",
+      "Preventing vanishing gradients"
     ],
     a: 1,
-    explain: "Bahdanau 里 h_j 身兼 key 和 value，「被匹配的特征」和「被取走的内容」绑死。拆开后，一个 token 可以「以语法角色被找到，却交出语义内容」——表达力的质变。"
+    explain: "In Bahdanau, h_j serves as both key and value, binding \"the feature being matched\" to \"the content being taken.\" Once split, a token can \"be found by its grammatical role yet hand over semantic content\"—a qualitative leap in expressiveness."
   },
   {
-    q: "多头注意力把 d 维切成 h 个 d/h 维子空间，相比单头全维注意力，计算量和收益分别是？",
+    q: "Multi-head attention splits the d-dimensional space into h subspaces of d/h dimensions; compared with single-head full-dimension attention, what are the computational cost and the benefit?",
     opts: [
-      "计算量 h 倍，收益是更高精度",
-      "计算量基本相同，收益是并行学习 h 种不同的相关性模式（语法头/位置头/归纳头…）",
-      "计算量 1/h，收益是速度",
-      "计算量相同，但纯属冗余设计"
+      "Cost is h times higher; the benefit is higher precision",
+      "Cost is essentially the same; the benefit is learning h different relevance patterns in parallel (syntax heads / position heads / induction heads…)",
+      "Cost is 1/h; the benefit is speed",
+      "Cost is the same, but it's purely redundant design"
     ],
     a: 1,
-    explain: "每头在 1/h 的维度上工作，总 FLOPs 与单头相当——「免费的多视角」。可解释性研究证实头有分工（也有冗余可剪枝）。单头只能学一种平均化的相关性。"
+    explain: "Each head works in 1/h of the dimensions, so total FLOPs match a single head—\"multiple perspectives for free.\" Interpretability research confirms heads have divisions of labor (and redundancy that can be pruned). A single head can only learn one averaged-out relevance."
   },
   {
-    q: "RoPE 的核心性质 ⟨R_m q, R_n k⟩ = ⟨q, R_{n−m} k⟩ 意味着？",
+    q: "What does RoPE's core property ⟨R_m q, R_n k⟩ = ⟨q, R_{n−m} k⟩ mean?",
     opts: [
-      "注意力分数只依赖相对位置 n−m：「相隔5个词」在序列任何地方都是同一几何关系",
-      "位置信息被完全消除",
-      "只能处理固定长度序列",
-      "需要额外的位置参数"
+      "The attention score depends only on the relative position n−m: \"five words apart\" is the same geometric relationship anywhere in the sequence",
+      "Positional information is completely eliminated",
+      "It can only handle fixed-length sequences",
+      "It requires extra positional parameters"
     ],
     a: 0,
-    explain: "以绝对旋转的形式实现相对位置的实质，零参数。这让模型学到的位置模式可以平移复用，也是 NTK/YaRN 等长上下文外推技术的操作基础（调旋转频率即可）。现代开源 LLM 几乎清一色 RoPE。"
+    explain: "It realizes the substance of relative position in the form of absolute rotation, with zero parameters. This lets the learned position patterns be shifted and reused, and it is also the basis for long-context extrapolation techniques like NTK/YaRN (just adjust the rotation frequency). Modern open-source LLMs almost uniformly use RoPE."
   },
   {
-    q: "Transformer 块中 FFN 的角色，与注意力的分工是？",
+    q: "What is the FFN's role in a Transformer block, and how does it divide labor with attention?",
     opts: [
-      "FFN 负责 token 之间的信息搬运，注意力负责加工",
-      "注意力负责 token 之间搬运信息，FFN 对每个位置独立加工（且占 2/3 参数，被视为事实知识的主要存储）",
-      "两者功能相同，互为备份",
-      "FFN 只是为了增加深度"
+      "The FFN handles information transport between tokens; attention handles processing",
+      "Attention transports information between tokens; the FFN processes each position independently (and holds 2/3 of the parameters, viewed as the main store of factual knowledge)",
+      "They have the same function and back each other up",
+      "The FFN exists only to add depth"
     ],
     a: 1,
-    explain: "注意力是「通信层」（mixing across tokens），FFN 是「计算层」（mixing across features）。可解释性研究把 FFN 视为键值存储——「巴黎是法国首都」这类事实主要写在 FFN 权重里。"
+    explain: "Attention is the \"communication layer\" (mixing across tokens); the FFN is the \"computation layer\" (mixing across features). Interpretability research views the FFN as a key-value store—facts like \"Paris is the capital of France\" are written mainly in the FFN weights."
   },
   {
-    q: "用速算公式 12Ld² 估算：L=32、d=4096 的模型非嵌入参数约为？",
+    q: "Using the quick formula 12Ld², estimate the non-embedding parameters of a model with L=32, d=4096:",
     opts: ["1.6B", "6.4B", "13B", "70B"],
     a: 1,
-    explain: "12 × 32 × 4096² ≈ 6.4×10⁹。这正是 LLaMA-2 7B 的骨架（加上嵌入约 7B）。每块 = 注意力 4d² + FFN 8d²（扩 4 倍的两个矩阵）。会数参数，配置表就是透明的。"
+    explain: "12 × 32 × 4096² ≈ 6.4×10⁹. This is exactly the skeleton of LLaMA-2 7B (about 7B with embeddings). Each block = attention 4d² + FFN 8d² (two matrices expanded 4×). Once you can count parameters, configuration tables become transparent."
   },
   {
-    q: "Pre-LN（x + Attn(LN(x))）相比原论文 Post-LN 的主要优势是？",
+    q: "What is the main advantage of Pre-LN (x + Attn(LN(x))) over the original paper's Post-LN?",
     opts: [
-      "参数更少",
-      "残差主干上没有任何非线性阻隔，梯度直通各层，深层训练稳定、不再依赖 warmup 技巧",
-      "推理速度更快",
-      "不需要位置编码"
+      "Fewer parameters",
+      "No nonlinear obstruction on the residual trunk, so gradients pass straight through every layer; deep training is stable and no longer relies on the warmup trick",
+      "Faster inference",
+      "No need for positional encoding"
     ],
     a: 1,
-    explain: "Post-LN 把 LayerNorm 放在残差相加之后，梯度每层都要穿过 LN，深层网络训练初期极不稳定。Pre-LN 让残差主干保持「纯加法」——第 4 章高速公路逻辑的彻底执行。GPT-2 之后几乎所有 LLM 都用 Pre-LN。"
+    explain: "Post-LN places LayerNorm after the residual addition, so gradients must pass through the LN at every layer, making deep networks extremely unstable early in training. Pre-LN keeps the residual trunk \"pure addition\"—a thorough execution of Chapter 4's highway logic. Almost all LLMs after GPT-2 use Pre-LN."
   },
   {
-    q: "去掉位置编码的纯 self-attention 模型，对「猫坐垫子」和「垫子坐猫」会？",
+    q: "A pure self-attention model with positional encoding removed will, for \"cat sat mat\" and \"mat sat cat\":",
     opts: [
-      "输出完全相同的下一词分布（按相同置换排列）——注意力是置换等变的集合运算",
-      "自动通过上下文区分",
-      "报错",
-      "输出随机结果"
+      "Output exactly the same next-word distribution (arranged by the same permutation)—attention is a permutation-equivariant set operation",
+      "Automatically distinguish them via context",
+      "Throw an error",
+      "Output random results"
     ],
     a: 0,
-    explain: "QKᵀ 和加权和都不含任何位置概念，输入置换=输出同样置换。语序信息必须显式注入（正弦/可学习/RoPE）。这是注意力作为「集合运算」与 RNN「天然有序」的本质区别。"
+    explain: "Neither QKᵀ nor the weighted sum contains any notion of position, so permuting the input = permuting the output the same way. Word-order information must be injected explicitly (sinusoidal/learned/RoPE). This is the essential difference between attention as a \"set operation\" and the RNN being \"naturally ordered.\""
   }
 ];
 </script>

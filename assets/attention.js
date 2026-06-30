@@ -1,21 +1,27 @@
 /* ============================================================
-   第 5 章 — 注意力对齐实验室
-   一个中→英翻译玩具例：点击/悬停任意英文输出词，
-   看解码它时模型对中文源句的注意力分布（softmax 后的 α）。
-   温度滑块实时改变 softmax 锐度——回扣第 2 章的温度参数。
+   Chapter 5 — Attention Alignment Lab
+   A toy Chinese→English translation example: click/hover any English output
+   word to see the model's attention distribution over the Chinese source
+   sentence (the post-softmax α) while decoding that word. Because Chinese and
+   English word order differ, you can watch attention reorder the source into
+   fluent English — which is exactly where attention beats "align by position".
+   The temperature slider changes softmax sharpness in real time — a callback
+   to the temperature parameter from Chapter 2.
    ============================================================ */
 
 function initAttentionPlayground() {
   const root = document.getElementById('attn-lab');
   if (!root) return;
 
-  const SRC = ['我', '昨天', '在', '公园', '看到', '一只', '猫'];
+  const SRC = ['我', '昨天', '在', '公园', '看到', '一只', '猫'];   // Chinese source (gloss: I · yesterday · in · park · saw · a · cat)
   const TGT = ['I', 'saw', 'a', 'cat', 'in', 'the', 'park', 'yesterday'];
 
-  // 手工设计的注意力 logits（行=目标词，列=源词）
-  // 模拟一个训练好的 Bahdanau 注意力学到的软对齐（注意中英语序差异）
+  // Hand-designed attention logits (rows = English target words, columns = Chinese source words)
+  // Simulates the soft alignment learned by a trained Bahdanau attention
+  // (note the word-order difference between Chinese source order and fluent English)
   const LOGITS = [
-    //  我   昨天   在  公园  看到  一只   猫
+    //   我  昨天  在  公园 看到 一只  猫
+    //   I  yesterday in park saw  a  cat
     [ 4.0, 0.2, 0.0, 0.0, 0.8, 0.0, 0.0],  // I
     [ 0.5, 0.8, 0.0, 0.0, 4.0, 0.2, 0.3],  // saw
     [ 0.0, 0.0, 0.2, 0.0, 0.6, 3.2, 0.8],  // a
@@ -26,8 +32,8 @@ function initAttentionPlayground() {
     [ 0.4, 4.5, 0.3, 0.2, 0.3, 0.0, 0.0],  // yesterday
   ];
 
-  let T = 1.0;       // softmax 温度
-  let sel = 1;       // 当前选中的目标词（默认 saw，对齐反差最直观）
+  let T = 1.0;       // softmax temperature
+  let sel = 1;       // currently selected target word (default "saw", where the alignment contrast is clearest)
 
   function softmax(logits, temp) {
     const m = Math.max(...logits);
@@ -39,21 +45,21 @@ function initAttentionPlayground() {
   // ---------- DOM ----------
   root.innerHTML = `
     <div class="attn-row attn-tgt-row">
-      <span class="attn-side-label">输出（英文）</span>
+      <span class="attn-side-label">Output (English)</span>
       <div class="attn-tokens" id="attn-tgt"></div>
     </div>
     <div class="attn-row">
-      <span class="attn-side-label">源句（中文）</span>
+      <span class="attn-side-label">Source (Chinese)</span>
       <div class="attn-tokens" id="attn-src"></div>
     </div>
     <div class="attn-bars" id="attn-bars"></div>
     <div class="pg-controls" style="margin-top:16px">
-      <label>softmax 温度 T
+      <label>softmax temperature T
         <input type="range" id="attn-temp" min="0.1" max="5" step="0.1" value="1">
         <span id="attn-temp-val">1.0</span>
       </label>
       <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--paper-dim)">
-        T→0 接近硬对齐（argmax）· T 大则注意力弥散
+        T→0 approaches hard alignment (argmax) · large T spreads attention out
       </span>
     </div>`;
 
